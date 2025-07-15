@@ -1,0 +1,5 @@
+== Changelog ==
+
+= 1.0.0 =
+Release date: 2025-07-11
+* Initial release.

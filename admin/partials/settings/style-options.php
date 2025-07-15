@@ -1,0 +1,146 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
+// Add to Wishlist Button Colors
+$atts = array(
+	'label' 	=> esc_html__( 'Add to Wishlist Button', 'wpmozo-wishlist-lite-for-woocommerce' ),
+	'name'		=> 'add_to_wishlist_styles',
+	'cols'		=> '3',
+	'fields'	=> array(
+		array(
+			'type'		=> 'colorpicker',
+			'label' 	=> esc_html__( 'Background Color', 'wpmozo-wishlist-lite-for-woocommerce' ),
+			'name'		=> 'add_to_wishlist_background_color',
+			'default'	=> '',
+			'attrs'		=> array(
+				'data-alpha-enabled' => true,
+			),
+			'info'		=> esc_html__( 'Define the background color for \'Add to Wishlist\' button.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		),
+		array(
+			'type'		=> 'colorpicker',
+			'label' 	=> esc_html__( 'Border Color', 'wpmozo-wishlist-lite-for-woocommerce' ),
+			'name'		=> 'add_to_wishlist_border_color',
+			'default'	=> '',
+			'info'		=> esc_html__( 'Define the border color for \'Add to Wishlist\' button.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		),
+		array(
+			'type'		=> 'colorpicker',
+			'label' 	=> esc_html__( 'Text Color', 'wpmozo-wishlist-lite-for-woocommerce' ),
+			'name'		=> 'add_to_wishlist_text_color',
+			'default'	=> '',
+			'info'		=> esc_html__( 'Define the text color for \'Add to Wishlist\' button.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		),
+		array(
+			'type'		=> 'colorpicker',
+			'label' 	=> esc_html__( 'Hover Background Color', 'wpmozo-wishlist-lite-for-woocommerce' ),
+			'name'		=> 'add_to_wishlist_background_color_hover',
+			'default'	=> '',
+			'attrs'		=> array(
+				'data-alpha-enabled' => true,
+			),
+			'info'		=> esc_html__( 'Define the hover background color for \'Add to Wishlist\' button.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		),
+		array(
+			'type'		=> 'colorpicker',
+			'label' 	=> esc_html__( 'Hover Border Color', 'wpmozo-wishlist-lite-for-woocommerce' ),
+			'name'		=> 'add_to_wishlist_border_color_hover',
+			'default'	=> '',
+			'info'		=> esc_html__( 'Define the hover border color for \'Add to Wishlist\' button.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		),
+		array(
+			'type'		=> 'colorpicker',
+			'label' 	=> esc_html__( 'Hover Text Color', 'wpmozo-wishlist-lite-for-woocommerce' ),
+			'name'		=> 'add_to_wishlist_text_color_hover',
+			'default'	=> '',
+			'info'		=> esc_html__( 'Define the hover text color for \'Add to Wishlist\' button.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		),
+	),
+);
+echo wp_kses( $this->settings->render( 'fieldset', $atts ), $this->settings->allowed_html_tags );
+
+// Added to Wishlist Button Colors
+$atts = array(
+	'label' 	=> esc_html__( 'Added to Wishlist Button', 'wpmozo-wishlist-lite-for-woocommerce' ),
+	'name'		=> 'added_to_wishlist_styles',
+	'cols'		=> '3',
+	'fields'	=> array(
+		array(
+			'type'		=> 'colorpicker',
+			'label' 	=> esc_html__( 'Background Color', 'wpmozo-wishlist-lite-for-woocommerce' ),
+			'name'		=> 'added_to_wishlist_background_color',
+			'default'	=> '',
+			'attrs'		=> array(
+				'data-alpha-enabled' => true,
+			),
+			'info'		=> esc_html__( 'Define the background color for \'Added to Wishlist\' button.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		),
+		array(
+			'type'		=> 'colorpicker',
+			'label' 	=> esc_html__( 'Border Color', 'wpmozo-wishlist-lite-for-woocommerce' ),
+			'name'		=> 'added_to_wishlist_border_color',
+			'default'	=> '',
+			'info'		=> esc_html__( 'Define the border color for \'Added to Wishlist\' button.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		),
+		array(
+			'type'		=> 'colorpicker',
+			'label' 	=> esc_html__( 'Text Color', 'wpmozo-wishlist-lite-for-woocommerce' ),
+			'name'		=> 'added_to_wishlist_text_color',
+			'default'	=> '',
+			'info'		=> esc_html__( 'Define the text color for \'Added to Wishlist\' button.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		),
+		array(
+			'type'		=> 'colorpicker',
+			'label' 	=> esc_html__( 'Hover Background Color', 'wpmozo-wishlist-lite-for-woocommerce' ),
+			'name'		=> 'added_to_wishlist_background_color_hover',
+			'default'	=> '',
+			'attrs'		=> array(
+				'data-alpha-enabled' => true,
+			),
+			'info'		=> esc_html__( 'Define the hover background color for \'Added to Wishlist\' button.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		),
+		array(
+			'type'		=> 'colorpicker',
+			'label' 	=> esc_html__( 'Hover Border Color', 'wpmozo-wishlist-lite-for-woocommerce' ),
+			'name'		=> 'added_to_wishlist_border_color_hover',
+			'default'	=> '',
+			'info'		=> esc_html__( 'Define the hover border color for \'Added to Wishlist\' button.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		),
+		array(
+			'type'		=> 'colorpicker',
+			'label' 	=> esc_html__( 'Hover Text Color', 'wpmozo-wishlist-lite-for-woocommerce' ),
+			'name'		=> 'added_to_wishlist_text_color_hover',
+			'default'	=> '',
+			'info'		=> esc_html__( 'Define the hover text color for \'Added to Wishlist\' button.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		),
+	),
+);
+echo wp_kses( $this->settings->render( 'fieldset', $atts ), $this->settings->allowed_html_tags );
+
+// Wishlist Notification Colors
+$atts = array(
+	'label' 	=> esc_html__( 'Wishlist Notification', 'wpmozo-wishlist-lite-for-woocommerce' ),
+	'name'		=> 'wishlist_notification_styles',
+	'cols'		=> '3',
+	'fields'	=> array(
+		array(
+			'type'		=> 'colorpicker',
+			'label' 	=> esc_html__( 'Background Color', 'wpmozo-wishlist-lite-for-woocommerce' ),
+			'name'		=> 'wishlist_notification_background_color',
+			'default'	=> '',
+			'attrs'		=> array(
+				'data-alpha-enabled' => true,
+			),
+			'info'		=> esc_html__( 'Define the background color for wishlist notification.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		),
+		array(
+			'type'		=> 'colorpicker',
+			'label' 	=> esc_html__( 'Text Color', 'wpmozo-wishlist-lite-for-woocommerce' ),
+			'name'		=> 'wishlist_notification_text_color',
+			'default'	=> '',
+			'info'		=> esc_html__( 'Define the text color for wishlist notification.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		),
+	),
+);
+echo wp_kses( $this->settings->render( 'fieldset', $atts ), $this->settings->allowed_html_tags );
+
+?>
