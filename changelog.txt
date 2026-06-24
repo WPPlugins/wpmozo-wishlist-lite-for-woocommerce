@@ -1,5 +1,7 @@
 == Changelog ==
 
-= 1.0.0 =
-Release date: 2025-07-11
-* Initial release.
+2025-08-06 - Version 1.0.1
+* Added compatibility with few themes.
+
+2025-07-11 - Version 1.0.0
+* Initial release of WPMozo Wishlist Lite for WooCommerce.

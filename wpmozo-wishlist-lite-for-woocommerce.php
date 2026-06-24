@@ -3,7 +3,7 @@
  * Plugin Name:             WPMozo Wishlist Lite for WooCommerce
  * Plugin URI:              https://wpmozo.com/product/wpmozo-wishlist-lite-for-woocommerce/
  * Description:             A WooCommerce wishlist plugin that allows customers to save their favorite products for future purchases, enhancing user experience.
- * Version:                 1.0.0
+ * Version:                 1.0.1
  * Author:                  Elicus
  * Author URI:              https://elicus.com/
  * License:                 GPL-2.0+
@@ -13,9 +13,9 @@
  * Requires Plugins:        woocommerce
  *
  * Requires at least:       6.4
- * Tested up to:            6.8
+ * Tested up to:            6.8.2
  * WC requires at least:    7.7.0
- * WC tested up to:         9.7
+ * WC tested up to:         10.0.4
  */
 
 // If this file is called directly, abort.
@@ -27,7 +27,7 @@ define('WPMOZO_WISHLIST_LITE_SLUG', 'wpmozo-wishlist-lite-for-woocommerce');
 define('WPMOZO_WISHLIST_LITE_BASENAME', plugin_basename(__FILE__));
 define('WPMOZO_WISHLIST_LITE_URL', plugin_dir_url( __FILE__ ));
 define('WPMOZO_WISHLIST_LITE_PATH', plugin_dir_path( __FILE__ ));
-define('WPMOZO_WISHLIST_LITE_VERSION', '1.0.0');
+define('WPMOZO_WISHLIST_LITE_VERSION', '1.0.1');
 define('WPMOZO_WISHLIST_LITE_DB_OPTION', 'wpmozo_wishlist_db_version');
 define('WPMOZO_WISHLIST_LITE_DB_VERSION', '1.0.0');
 define('WPMOZO_WISHLIST_LITE_OPTION', 'wpmozo_wishlist');

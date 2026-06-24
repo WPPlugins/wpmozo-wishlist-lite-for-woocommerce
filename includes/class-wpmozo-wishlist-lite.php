@@ -196,6 +196,11 @@ class WPMOZO_Wishlist_Lite {
 		 */
 		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'public/partials/class-wpmozo-wishlist-lite-shortcodes.php';
 
+		/**
+		 * The class responsible for defining compatibility to the themes.
+		 */
+		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'public/compatibility/class-wpmozo-wishlist-lite-compatibility.php';
+
 		$this->loader = new WPMOZO_Wishlist_Lite_Loader();
 
 	}
@@ -251,7 +256,8 @@ class WPMOZO_Wishlist_Lite {
 
         $this->loader->add_action( 'wp', self::$_public_instance, 'add_wishlist_button_for_loop' );
 		$this->loader->add_filter( 'wp_robots', self::$_public_instance, 'disable_search_engine_indexing' );
-		$this->loader->add_action( 'woocommerce_single_product_summary', self::$_public_instance, 'product_wishlist_button_position' );
+		$this->loader->add_action( 'template_redirect', self::$_public_instance, 'product_wishlist_button_position' );
+		$this->loader->add_action( 'wp', self::$_public_instance, 'ajax_product_wishlist_button_position' );
 		$this->loader->add_action( 'wp_enqueue_scripts', self::$_public_instance, 'add_inline_styles' );
 		$this->loader->add_action( 'wp_enqueue_scripts', self::$_public_instance, 'enqueue_styles' );
 		$this->loader->add_action( 'wp_enqueue_scripts', self::$_public_instance, 'enqueue_scripts' );
@@ -271,6 +277,10 @@ class WPMOZO_Wishlist_Lite {
 		$this->loader->add_filter( 'woocommerce_cart_item_remove_link', self::$_public_instance, 'move_to_wishlist_button', 10 , 2 );		
 		$this->loader->add_shortcode( 'wpmozo_add_to_wishlist_button', self::$_public_instance, 'wishlist_button_via_shortcode' );
 		$this->loader->add_shortcode( 'wpmozo_wishlists', self::$_shortcode_instance, 'wishlists' );
+		
+		$wishlist_compatibility = new WPMOZO_Wishlist_Lite_Compatibility(self::$_public_instance);
+		$this->loader->add_action( 'wp', $wishlist_compatibility, 'load_compatibility_files' );
+		
 	}
 
 	/**
@@ -1237,13 +1247,14 @@ class WPMOZO_Wishlist_Lite {
         );
 	}
  
-	public function is_using_block_template_for_loop() {
+	public function is_using_block_template( $template ) {
 
 		$is_block = function_exists( 'WC' ) && version_compare( WC()->version, '7.9.0', '>=' );
 		$is_block = $is_block && function_exists( 'wp_is_block_theme' ) && wp_is_block_theme();
+		$block_templates = array( 'archive-product', 'single-product' );
 
 		if ( $is_block ) {
-			$templates 			= get_block_templates( array( 'slug__in' => array( 'archive-product' ) ) );
+			$templates 			= get_block_templates( array( 'slug__in' => array( $template ) ) );
 			$is_block_template  = function ( $content ) {
 				return ! has_block( 'woocommerce/legacy-template', $content );
 			};
@@ -1270,6 +1281,8 @@ class WPMOZO_Wishlist_Lite {
 						}
 					}
 				}
+			} elseif ( ! in_array( $template, $block_templates, true ) ) {
+				$is_block = false;
 			}
 		}
 

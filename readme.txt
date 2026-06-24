@@ -2,16 +2,16 @@
 Contributors: elicus
 Tags: woocommerce, wishlist, ecommerce, product wishlist, save for later
 Requires at least: 6.4
-Tested up to: 6.8.1
-Stable tag: 1.0.0
+Tested up to: 7.0
+Stable tag: 1.0.1
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires Plugins: woocommerce
 WC requires at least: 7.7.0
-WC tested up to: 9.7
+WC tested up to: 10.0
 
-WPMozo Wishlist Lite for WooCommerce adds a wishlist feature to your WooCommerce store, allowing customers to save their favorite products for future purchases.
+WPMozo Wishlist Lite adds a wishlist to your WooCommerce store, letting customers save their favorite products for future purchases.
 
 == Description ==
 
@@ -140,6 +140,9 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 == Changelog ==
+
+2025-08-05 - Version 1.0.1
+* Added compatibility with few themes.
 
 2025-07-11 - Version 1.0.0
 * Initial release of WPMozo Wishlist Lite for WooCommerce.

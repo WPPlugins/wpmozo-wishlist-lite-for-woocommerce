@@ -17,10 +17,10 @@ class WPMOZO_Wishlist_Lite_Public {
 	 * The unique identifier of this plugin.
 	 *
 	 * @since    1.0.0
-	 * @access   private
+	 * @access   public
 	 * @var      string    $plugin_name    		The string used to uniquely identify this plugin.
 	 */
-	private $plugin_name;
+	public $plugin_name;
 
 	/**
 	 * The current version of the plugin.
@@ -351,6 +351,7 @@ class WPMOZO_Wishlist_Lite_Public {
 
 		if ( is_singular( 'product' ) ) {
 			$style = '.wpmozo_wishlist_enabled.single-product .wpmozo_wishlist_button_wrapper {
+				clear: both;
 				text-align: left;
 			}';
 			array_push( $styles, $style );
@@ -389,43 +390,65 @@ class WPMOZO_Wishlist_Lite_Public {
 	}
 
 	/**
+	 * Displays add to wishlist button on product page loaded via ajax
+	 * 
+	 * @since    1.0.1
+	 */
+	public function ajax_product_wishlist_button_position() {
+		if ( defined( 'DOING_AJAX' ) && DOING_AJAX ) {
+			$this->product_wishlist_button_position();
+		}
+	}
+
+	/**
 	 * Displays add to wishlist button on product page
 	 * 
 	 * @since    1.0.0
 	 */
 	public function product_wishlist_button_position() {
-		global $product;
-		$wishlist_button_position_single = wpmozo_wishlist_lite()->get_single_option( 'wishlist_button_position_single', 'after_add_to_cart' );
-		$wishlist_button_position_single = apply_filters( 'wpmozo_wishlist_button_position_single', $wishlist_button_position_single );
+		if ( ! is_product() ) {
+        	return;
+    	}
 
-		switch ( $wishlist_button_position_single ) {
-			case 'before_add_to_cart':
-				if ( $product && in_array( $product->get_type(), array( 'simple', 'variable' ), true ) ) {
-					if ( $product->is_in_stock() ) {
-						add_action( 'woocommerce_after_add_to_cart_quantity', array( $this, 'product_wishlist_button' ), 10 );
-					} else {
-						add_action( 'woocommerce_single_product_summary', array( $this, 'product_wishlist_button' ), 31 );
-					}
-				} else {
+		global $product;
+
+		if ( ! $product instanceof WC_Product ) {
+        	$product = wc_get_product( get_the_ID() );
+    	}
+
+    	if ( $product ) {
+    		$wishlist_button_position_single = wpmozo_wishlist_lite()->get_single_option( 'wishlist_button_position_single', 'after_add_to_cart' );
+			$wishlist_button_position_single = apply_filters( 'wpmozo_wishlist_button_position_single', $wishlist_button_position_single );
+
+			switch ( $wishlist_button_position_single ) {
+				case 'before_add_to_cart':
 					if ( $product->is_in_stock() ) {
 						add_action( 'woocommerce_before_add_to_cart_button', array( $this, 'product_wishlist_button' ), 10 );
 					} else {
-						add_action( 'woocommerce_single_product_summary', array( $this, 'product_wishlist_button' ), 31 );
+						if ( wpmozo_wishlist_lite()->is_using_block_template( 'single-product' ) ) {
+							add_filter( 'render_block_woocommerce/add-to-cart-form', array( $this, 'wishlist_before_add_to_cart' ), 10, 3 );
+						} else {
+							add_action( 'woocommerce_single_product_summary', array( $this, 'product_wishlist_button' ), 29 );
+						}
 					}
-				}
-				break;
+					break;
 
-			case 'after_add_to_cart':
-				if ( $product->is_in_stock() ) {
-					add_action( 'woocommerce_after_add_to_cart_button', array( $this, 'product_wishlist_button' ), 10 );
-				} else {
-					add_action( 'woocommerce_single_product_summary', array( $this, 'product_wishlist_button' ), 31 );
-				}
-				break;
+				case 'after_add_to_cart':
+					if ( $product->is_in_stock() ) {
+						add_action( 'woocommerce_after_add_to_cart_button', array( $this, 'product_wishlist_button' ), 10 );
+					} else {
+						if ( wpmozo_wishlist_lite()->is_using_block_template( 'single-product' ) ) {
+							add_filter( 'render_block_woocommerce/add-to-cart-form', array( $this, 'wishlist_after_add_to_cart' ), 10, 3 );
+						} else {
+							add_action( 'woocommerce_single_product_summary', array( $this, 'product_wishlist_button' ), 30 );
+						}
+					}
+					break;
 
-			default:
-				break;
-		}
+				default:
+					break;
+			}
+    	}
 	}
 
 	/**
@@ -442,7 +465,7 @@ class WPMOZO_Wishlist_Lite_Public {
 
 		switch ( $wishlist_button_position_loop ) {
 			case 'after_thumbnail':
-				if ( wpmozo_wishlist_lite()->is_using_block_template_for_loop() ) {
+				if ( wpmozo_wishlist_lite()->is_using_block_template( 'archive-product' ) ) {
 					add_filter( 'render_block_woocommerce/product-image', array( $this, 'wishlist_on_image' ), 10, 3 );
 				} else {
 					add_action( 'woocommerce_before_shop_loop_item', array( $this, 'wishlist_button' ), 9, 3 );
@@ -450,7 +473,7 @@ class WPMOZO_Wishlist_Lite_Public {
 				break;
 
 			case 'before_add_to_cart':
-				if ( wpmozo_wishlist_lite()->is_using_block_template_for_loop() ) {
+				if ( wpmozo_wishlist_lite()->is_using_block_template( 'archive-product' ) ) {
 					add_filter( 'render_block_woocommerce/product-button', array( $this, 'wishlist_before_add_to_cart' ), 10, 3 );
 				} else {
 					add_action( 'woocommerce_after_shop_loop_item', array( $this, 'wishlist_button' ), 9, 3 );
@@ -458,7 +481,7 @@ class WPMOZO_Wishlist_Lite_Public {
 				break;
 
 			case 'after_add_to_cart':
-				if ( wpmozo_wishlist_lite()->is_using_block_template_for_loop() ) {
+				if ( wpmozo_wishlist_lite()->is_using_block_template( 'archive-product' ) ) {
 					add_filter( 'render_block_woocommerce/product-button', array( $this, 'wishlist_after_add_to_cart' ), 10, 3 );
 				} else {
 					add_action( 'woocommerce_after_shop_loop_item', array( $this, 'wishlist_button' ), 11, 3 );
@@ -479,13 +502,18 @@ class WPMOZO_Wishlist_Lite_Public {
 	 */
 	public function wishlist_before_add_to_cart( $block_content, $block, $instance ) {
 
-		if ( isset( $block['blockName'] ) && 'woocommerce/product-button' === $block['blockName'] ) {
+		if ( isset( $block['blockName'] ) ) {
 
 			$post_id = $instance->context[ 'postId' ];
 			$product = wc_get_product( $post_id );
 
 			if ( $product ) {
-				$button 		= $this->wishlist_button( true, $product->get_id(), false );
+				$button = '';
+				if ( 'woocommerce/product-button' === $block['blockName'] ) {
+					$button = $this->wishlist_button( true, $product->get_id(), false );
+				} else if ( 'woocommerce/add-to-cart-form' === $block['blockName'] ) {
+					$button = $this->wishlist_button( false, $product->get_id(), false );
+				}
 				$block_content 	= $button . $block_content;
 			}
 
@@ -503,13 +531,18 @@ class WPMOZO_Wishlist_Lite_Public {
 	 */
 	public function wishlist_after_add_to_cart( $block_content, $block, $instance ) {
 
-		if ( isset( $block['blockName'] ) && 'woocommerce/product-button' === $block['blockName'] ) {
+		if ( isset( $block['blockName'] ) ) {
 
 			$post_id = $instance->context[ 'postId' ];
 			$product = wc_get_product( $post_id );
 
 			if ( $product ) {
-				$button 		= $this->wishlist_button( true, $product->get_id(), false );
+				$button = '';
+				if ( 'woocommerce/product-button' === $block['blockName'] ) {
+					$button = $this->wishlist_button( true, $product->get_id(), false );
+				} else if ( 'woocommerce/add-to-cart-form' === $block['blockName'] ) {
+					$button = $this->wishlist_button( false, $product->get_id(), false );
+				}
 				$block_content 	= $block_content . $button;
 			}
 
@@ -784,11 +817,13 @@ class WPMOZO_Wishlist_Lite_Public {
 	public function move_to_wishlist_button( $remove, $cart_item_key ) {
 		global $woocommerce;
 
-		$cart_item = $woocommerce->cart->get_cart()[$cart_item_key];
+		if ( is_cart() && ! wp_doing_ajax() ) {
+			$cart_item = $woocommerce->cart->get_cart()[$cart_item_key];
 
-		if ( is_array( $cart_item ) ) {
-			$product_id 	= $cart_item['product_id'];
-			$remove 	   .= $this->wishlist_button( true, $product_id, false );
+			if ( is_array( $cart_item ) ) {
+				$product_id 	= $cart_item['product_id'];
+				$remove 	   .= $this->wishlist_button( true, $product_id, false );
+			}
 		}
 
 		return $remove;
