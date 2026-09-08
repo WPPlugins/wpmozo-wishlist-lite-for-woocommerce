@@ -3,7 +3,7 @@
  * Plugin Name:             WPMozo Wishlist Lite for WooCommerce
  * Plugin URI:              https://wpmozo.com/product/wpmozo-wishlist-lite-for-woocommerce/
  * Description:             A WooCommerce wishlist plugin that allows customers to save their favorite products for future purchases, enhancing user experience.
- * Version:                 1.0.1
+ * Version:                 2.0.0
  * Author:                  Elicus
  * Author URI:              https://elicus.com/
  * License:                 GPL-2.0+
@@ -13,9 +13,9 @@
  * Requires Plugins:        woocommerce
  *
  * Requires at least:       6.4
- * Tested up to:            6.8.2
+ * Tested up to:            7.1
  * WC requires at least:    7.7.0
- * WC tested up to:         10.0.4
+ * WC tested up to:         11.0.1
  */
 
 // If this file is called directly, abort.
@@ -23,31 +23,42 @@ if ( ! defined('ABSPATH') ) {
     die;
 }
 
-define('WPMOZO_WISHLIST_LITE_SLUG', 'wpmozo-wishlist-lite-for-woocommerce');
-define('WPMOZO_WISHLIST_LITE_BASENAME', plugin_basename(__FILE__));
-define('WPMOZO_WISHLIST_LITE_URL', plugin_dir_url( __FILE__ ));
-define('WPMOZO_WISHLIST_LITE_PATH', plugin_dir_path( __FILE__ ));
-define('WPMOZO_WISHLIST_LITE_VERSION', '1.0.1');
-define('WPMOZO_WISHLIST_LITE_DB_OPTION', 'wpmozo_wishlist_db_version');
-define('WPMOZO_WISHLIST_LITE_DB_VERSION', '1.0.0');
-define('WPMOZO_WISHLIST_LITE_OPTION', 'wpmozo_wishlist');
+define('WPMOZO_WISHLIST_SLUG', 'wpmozo-wishlist-lite-for-woocommerce');
+define('WPMOZO_WISHLIST_BASENAME', plugin_basename(__FILE__));
+define('WPMOZO_WISHLIST_URL', plugin_dir_url( __FILE__ ));
+define('WPMOZO_WISHLIST_PATH', plugin_dir_path( __FILE__ ));
+define('WPMOZO_WISHLIST_VERSION', '2.0.0');
+define('WPMOZO_WISHLIST_DB_OPTION', 'wpmozo_wishlist_db_version');
+define('WPMOZO_WISHLIST_DB_VERSION', '1.0.0');
+define('WPMOZO_WISHLIST_OPTION', 'wpmozo_wishlist');
 
 /**
  * The code that runs during plugin activation.
  * This action is documented in includes/class-wpmozo-wishlist-activator.php
- * 
+ *
  * @return void
  * @since  1.0.0
  */
-function wpmozo_activate_wishlist_lite() {
-    include_once plugin_dir_path(__FILE__) . 'includes/class-wpmozo-wishlist-lite-activator.php';
-    WPMOZO_Wishlist_Lite_Activator::activate();
+function wpmozo_activate_wishlist() {
+    include_once plugin_dir_path(__FILE__) . 'includes/class-wpmozo-wishlist-activator.php';
+    WPMOZO_Wishlist_Activator::activate();
 }
-register_activation_hook(__FILE__, 'wpmozo_activate_wishlist_lite');
+register_activation_hook(__FILE__, 'wpmozo_activate_wishlist');
 
 /**
- * Compatibility code for supporting HPOS 
- * 
+ * Clear the scheduled guest-cleanup event on deactivation.
+ *
+ * @return void
+ * @since  2.0.0
+ */
+function wpmozo_deactivate_wishlist() {
+    wp_clear_scheduled_hook( 'wpmozo_wishlist_cleanup_guest_wishlists' );
+}
+register_deactivation_hook(__FILE__, 'wpmozo_deactivate_wishlist');
+
+/**
+ * Compatibility code for supporting HPOS
+ *
  * @return void
  * @since  1.1.0
  */
@@ -61,11 +72,11 @@ add_action( 'before_woocommerce_init', function() {
 /**
  * The core plugin class that is used to define internationalization,
  * admin-specific hooks, and public-facing site hooks.
- * 
+ *
  * @return void
  * @since  1.0.0
  */
-require plugin_dir_path(__FILE__) . 'includes/class-wpmozo-wishlist-lite.php';
+require plugin_dir_path(__FILE__) . 'includes/class-wpmozo-wishlist.php';
 
 /**
  *
@@ -74,8 +85,8 @@ require plugin_dir_path(__FILE__) . 'includes/class-wpmozo-wishlist-lite.php';
  * @return Object
  * @since  1.0.0
  */
-function wpmozo_wishlist_lite() {
-    return WPMOZO_Wishlist_Lite::instance();
+function wpmozo_wishlist() {
+    return WPMOZO_Wishlist::instance();
 }
 
 /**
@@ -88,9 +99,7 @@ function wpmozo_wishlist_lite() {
  * @return void
  * @since  1.0.0
  */
-function wpmozo_initiate_wishlist_lite() {
-    if ( ! class_exists( 'WPMOZO_Wishlist' ) ) {
-        wpmozo_wishlist_lite()->run();
-    }
+function wpmozo_initiate_wishlist() {
+    wpmozo_wishlist()->run();
 }
-add_action( 'init', 'wpmozo_initiate_wishlist_lite' );
+add_action( 'init', 'wpmozo_initiate_wishlist' );

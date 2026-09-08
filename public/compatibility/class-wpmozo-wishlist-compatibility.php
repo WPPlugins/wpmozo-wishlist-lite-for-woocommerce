@@ -11,16 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die;
 }
 
-class WPMOZO_Wishlist_Lite_Compatibility {
-
-	/**
-	 * The single instance of the class.
-	 *
-	 * @since 	1.0.1
-	 * @access 	private
-	 * @var 	object		$_instance		Main instance of the class.
-	 */
-	private static $_instance = null;
+class WPMOZO_Wishlist_Compatibility {
 
 	/**
 	 * Current theme.
@@ -39,7 +30,19 @@ class WPMOZO_Wishlist_Lite_Compatibility {
 	 * @var 	Object		$wishlist_public 	Public class object
 	 */
 	public $wishlist_public;
-	
+
+	/**
+	 * Handle suffix for the theme's inline compatibility styles.
+	 *
+	 * Themes override this to name their own handle; the default is the shared
+	 * woostify handle the earliest theme files were copied from.
+	 *
+	 * @since 	1.3.0
+	 * @access 	protected
+	 * @var 	string
+	 */
+	protected $inline_style_suffix = '-woostify-inline-styles';
+
 	/**
 	 * Initialize the class and set its properties.
 	 *
@@ -47,22 +50,6 @@ class WPMOZO_Wishlist_Lite_Compatibility {
 	 */
 	public function __construct( $wpmozo_wishlist_public ) {
 		$this->wishlist_public = $wpmozo_wishlist_public;
-	}
-
-	/**
-	 * Compatibility Class Instance.
-	 *
-	 * Ensures only one instance of Compatibility is loaded or can be loaded.
-	 *
-	 * @since 1.0.1
-	 * @static
-	 * @return WPMOZO_Wishlist_Lite_Compatibility - Main instance.
-	 */
-	public static function instance() {
-		if ( is_null( self::$_instance ) ) {
-			self::$_instance = new self();
-		}
-		return self::$_instance;
 	}
 
 	/**
@@ -87,12 +74,28 @@ class WPMOZO_Wishlist_Lite_Compatibility {
 		if ( file_exists( $file ) ) {
 			include_once $file;
 			$theme_class_name = ucwords( str_replace( array( ' ', '-' ), '_', $theme ) );
-			$theme_class      = "WPMOZO_Wishlist_Lite_{$theme_class_name}_Compatibility";
+			$theme_class      = "WPMOZO_Wishlist_{$theme_class_name}_Compatibility";
 
 			if ( class_exists( $theme_class ) ) {
 			    $theme_instance = new $theme_class( $this->wishlist_public );
 			    $theme_instance->run_compatibility();
 			}
+		}
+	}
+
+	/**
+	 * Register and print the theme's inline compatibility CSS.
+	 *
+	 * @since    1.3.0
+	 * @param 	 array 	$styles
+	 */
+	public function add_compatibility_css( $styles ) {
+		if ( ! empty( $styles ) ) {
+			$styles = esc_html( implode( '', $styles ) );
+			$handle = $this->wishlist_public->plugin_name . $this->inline_style_suffix;
+			wp_register_style( $handle, false, array(), $this->wishlist_public->plugin_version );
+			wp_enqueue_style( $handle );
+			wp_add_inline_style( $handle, $styles );
 		}
 	}
 }

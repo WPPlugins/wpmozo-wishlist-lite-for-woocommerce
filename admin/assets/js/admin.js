@@ -23,6 +23,104 @@
 
 	$(function() {
 
+		// Settings auto-save: any field change persists its whole section, so the
+		// panel has no Save button. Saving the section (not just the one field) keeps
+		// it a single round trip and matches what the old button submitted.
+		function wpmozoUpdateOptions( $this ) {
+			$('.wpmozo_panel_ajax_processor').fadeIn('slow');
+
+			let $section = $this.closest('.wpmozo_panel_active_section'),
+				options  = [];
+
+			$section.find('.wpmozo_panel_field').each(function(){
+				let $input  = $(this).find('.wpmozo_panel_value'),
+					name    = $input.attr('name'),
+					value   = $input.val(),
+					params  = { 'name' : name, 'value' : value };
+				options.push(params);
+			});
+
+			$.ajax({
+				type: "POST",
+				url: wpmozo_wishlist_lite_admin.ajaxurl,
+				data: {
+					action: 'wpmozo_wishlist_panel_save_settings',
+					security: wpmozo_wishlist_lite_admin.ajaxnonce,
+					options: options,
+				},
+				success: function (response) {
+					if ( 'success' === response.trim() ) {
+						setTimeout( function() {
+							$('.wpmozo_panel_ajax_processor').fadeOut('slow');
+						}, 800);
+					}
+				},
+				error: function () {
+					$('.wpmozo_panel_ajax_processor').fadeOut('slow');
+					alert('Oops!! Something went wrong!! Try later!');
+				}
+			});
+		}
+
+		function wpmozoDebounce(fn, delay) {
+			let timer;
+			return function(...args) {
+				clearTimeout(timer);
+				timer = setTimeout(() => fn.apply(this, args), delay);
+			};
+		}
+
+		// Font-size slider: keep the range, the number and the unit in sync and mirror
+		// them into the hidden .wpmozo_panel_value, which is what actually gets saved.
+		function wpmozoUpdateRangeBg($range) {
+			let val = ( $range.val() - $range.attr('min') ) / ( $range.attr('max') - $range.attr('min') ),
+				percent = val * 100;
+			$range.css('background', 'linear-gradient(to right, #3cda85 0%, #3cda85 ' + percent + '%, #e2e8f0 ' + percent + '%, #e2e8f0 100%)');
+		}
+
+		function wpmozoUpdateRangeOptionValue($size, $unit, $option, save) {
+			$option.val( $size.val() + $unit.val() );
+			// don't fire a save on the initial sync, only on real user input
+			if ( save ) {
+				$option.trigger('change');
+			}
+		}
+
+		function wpmozoSyncRange($range, $size) {
+			$size.val( $range.val() );
+			wpmozoUpdateRangeBg( $range );
+		}
+
+		const wpmozoDebouncedUpdateRangeOptionValue = wpmozoDebounce(function($size, $unit, $option) {
+			wpmozoUpdateRangeOptionValue($size, $unit, $option, true);
+		}, 500);
+
+		$('body').find('.wpmozo_range_slider').each(function(){
+			let $this   = $(this),
+				$size   = $this.closest('.wpmozo_panel_font_range_slider').find('.wpmozo_range_slider_value'),
+				$unit   = $this.closest('.wpmozo_panel_font_range_slider').find('.wpmozo_font_size_unit'),
+				$option = $this.closest('.wpmozo_panel_field_control').find('.wpmozo_panel_value');
+
+			$this.on('input change', function(){
+				wpmozoSyncRange($this, $size);
+				wpmozoDebouncedUpdateRangeOptionValue($size, $unit, $option);
+			});
+
+			$size.on('input change', function(){
+				let val = parseFloat( $size.val() ) || 0;
+				$this.val(val);
+				wpmozoUpdateRangeOptionValue($size, $unit, $option, true);
+				wpmozoUpdateRangeBg($this);
+			});
+
+			$unit.on('change', function(){
+				wpmozoUpdateRangeOptionValue($size, $unit, $option, true);
+			});
+
+			wpmozoUpdateRangeBg($this);
+			wpmozoUpdateRangeOptionValue($size, $unit, $option, false);
+		});
+
 		$('body').on('click', '.wpmozo_copy_shortcode:not(.wpmozo_copied)', function() {
 			let $this 		= $(this),
 				$shortcode 	= $this.prev('.wpmozo_panel_textfield').val(),
@@ -46,14 +144,31 @@
 			}, 2000);
 		});
 
+		// WooCommerce's settings script hides every .iris-picker on a body click, for its own
+		// colour fields. Our picker's close() runs after that and toggles the panel straight
+		// back into view, so dismissing it takes two clicks. End the close on an explicit hide.
+		$.widget( 'wp.wpColorPicker', $.wp.wpColorPicker, {
+			close : function() {
+				this._super();
+				this.element.iris( 'hide' );
+			}
+		});
+
 		$('.wpmozo_panel_colorpicker').wpColorPicker({
 			change : function( e, ui ) {
 				if ( $( e.target ).is( $('.wpmozo_panel_value') ) ) {
 					let $this = $( e.target );
-					let saveText = $this.closest('.wpmozo_panel_section').find('.wpmozo_panel_save_options .wpmozo_panel_save_text').data('text');
-			    	$this.closest('.wpmozo_panel_section').find('.wpmozo_panel_save_options').removeClass('success');
-			    	$this.closest('.wpmozo_panel_section').find('.wpmozo_panel_save_options').removeClass('error');
-			    	$this.closest('.wpmozo_panel_section').find('.wpmozo_panel_save_options').find('.wpmozo_panel_save_text').text(saveText);
+					// let the picker settle on the released colour before saving
+					setTimeout( function() {
+						wpmozoUpdateOptions( $this );
+					}, 500);
+				}
+			},
+			clear : function() {
+				// Clear empties the input but fires no change event, so save it here.
+				let $input = $(this).closest('.wp-picker-container').find('.wpmozo_panel_value');
+				if ( $input.length ) {
+					wpmozoUpdateOptions( $input );
 				}
 			}
 		});
@@ -83,28 +198,31 @@
 	        }
 	    });
 
+	    // A field shows when ANY of its depends_on fields currently holds one of the
+	    // depends_on_value options — OR across the list, and each option list is
+	    // comma-separated. data-relation is emitted in markup but not read; every
+	    // dependency in these panels is an OR.
 	    $('.wpmozo_panel_field[data-dependency="yes"]').each(function(){
 	        let ids  = $(this).data('depends_on').split(','),
-	        	flag = 1;
+	        	flag = 0;
 
 	        if ( $(this).data('depends_on_value') ) {
-	        	let dependsOnValue = $(this).data('depends_on_value');
+	        	let dependsOnValue = String( $(this).data('depends_on_value') ).split(',');
 	        	$.each(ids, function (i) {
 		        	let id = '#' + $.trim(ids[i]);
-		        	if ( dependsOnValue !== $(id).val() ) {
-	                    flag = 0;
+		        	if ( dependsOnValue.includes($(id).val()) ) {
+	                    flag = 1;
 	                }
 		        });
 	        } else {
 	        	$.each(ids, function (i) {
 		        	let id = '#' + $.trim(ids[i]);
-		        	if ( false === $(id).prop('checked') ) {
-	                    flag = 0;
+		        	if ( $(id).prop('checked') ) {
+	                    flag = 1;
 	                }
 		        });
 	        }
 
-	        
 	        if ( flag === 1 ) {
                 $(this).css('display', 'block');
             } else {
@@ -114,78 +232,44 @@
 
 	    $('body').find('.wpmozo_panel_field[data-dependency="yes"]').each(function(){
 	    	let $this = $(this),
-	    		id	  = '#' + $this.data('depends_on');
+	    		ids	  = $this.data('depends_on').split(',');
 
 	    	if ( $(this).data('depends_on_value') ) {
-	    		let dependsOnValue = $(this).data('depends_on_value');
-	    		$(id).on('click change', function(){
-		    		if ( dependsOnValue === $(this).val() ) {
-		    			$this.fadeIn('fast');
-		    		} else {
-		    			$this.fadeOut('fast');
-		    		}
-		    	});	
-	        	
+	    		let dependsOnValue = String( $(this).data('depends_on_value') ).split(',');
+	    		$.each(ids, function (i) {
+		    		let id = '#' + $.trim(ids[i]);
+		    		// Re-check every depends_on field, not just the one that changed,
+		    		// so an OR dependency stays visible while any of them matches.
+		    		$(id).on('click change', function(){
+		    			let flag = 0;
+		    			$.each(ids, function (j) {
+		    				if ( dependsOnValue.includes($('#' + $.trim(ids[j])).val()) ) {
+		    					flag = 1;
+		    				}
+		    			});
+		    			if ( flag === 1 ) {
+		    				$this.fadeIn('fast');
+		    			} else {
+		    				$this.fadeOut('fast');
+		    			}
+		    		});
+	    		});
 	    	} else {
-	    		$(id).on('click', function(){
-		    		if ( true === $(this).prop('checked') ) {
-		    			$this.fadeIn('fast');
-		    		} else {
-		    			$this.fadeOut('fast');
-		    		}
-		    	});	
+	    		$.each(ids, function (i) {
+		    		let id = '#' + $.trim(ids[i]);
+		    		$(id).on('click', function(){
+		    			if ( $(this).prop('checked') ) {
+		    				$this.fadeIn('fast');
+		    			} else {
+		    				$this.fadeOut('fast');
+		    			}
+		    		});
+	    		});
 	    	}
 	    });
 	    
-	    $('body').on('change', '.wpmozo_panel_section .wpmozo_panel_value', function() {
-	    	let saveText = $(this).closest('.wpmozo_panel_section').find('.wpmozo_panel_save_options .wpmozo_panel_save_text').data('text');
-	    	$(this).closest('.wpmozo_panel_section').find('.wpmozo_panel_save_options').removeClass('success');
-	    	$(this).closest('.wpmozo_panel_section').find('.wpmozo_panel_save_options').removeClass('error');
-	    	$(this).closest('.wpmozo_panel_section').find('.wpmozo_panel_save_options').find('.wpmozo_panel_save_text').text(saveText);
-	    });
-	    
-	    $('body').on('click', '.wpmozo_panel_save_options', function(e){
-	    	e.preventDefault();
-	    	
-	        if ( $(this).hasClass('success') || $(this).hasClass('error') ) {
-	        	return false;
-	        }
-
-	        $('.wpmozo_panel_ajax_processor').fadeIn('slow');
-
-	        let $this  	 = $(this),
-	        	$section = $(this).parents('.wpmozo_panel_active_section'),
-	         	options  = [];
-
-	        $section.find('.wpmozo_panel_field').each(function(){
-	            let $input  = $(this).find('.wpmozo_panel_value'),
-	            	name    = $input.attr('name'),
-	            	value   = $input.val(),
-	            	params  = { 'name' : name, 'value' : value };
-	            options.push(params);
-	        });
-
-	        $.ajax({
-				type: "POST",
-				url: wpmozo_wishlist_lite_admin.ajaxurl,
-				data: {
-					action: 'wpmozo_wishlist_panel_save_settings',
-					security: wpmozo_wishlist_lite_admin.ajaxnonce,
-					options: options,
-				},
-				success: function (response) {
-					if ( 'success' === response ) {
-						setTimeout( function() {
-							$this.find('.wpmozo_panel_save_text').text('Saved');
-							$this.addClass('success');
-							$('.wpmozo_panel_ajax_processor').fadeOut('slow');
-						}, 800);
-					}
-				},
-				error: function () {
-					alert('Oops!! Something went wrong!! Try later!');
-				}
-			});
+	    $('body').on('change', '.wpmozo_panel_value', function() {
+	    	wpmozoUpdateOptions( $(this) );
 	    });
 
 	    let tab = wpmozo_get_uri_attributes('tab');

@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die;
 }
 
-class WPMOZO_Wishlist_Lite_Public {
+class WPMOZO_Wishlist_Public {
 
 	/**
 	 * The unique identifier of this plugin.
@@ -29,7 +29,7 @@ class WPMOZO_Wishlist_Lite_Public {
 	 * @access   private
 	 * @var      string    $plugin_version    	The current version of the plugin.
 	 */
-	private $plugin_version;
+	public $plugin_version;
 
 	/**
 	 * Plugin option name.
@@ -38,7 +38,7 @@ class WPMOZO_Wishlist_Lite_Public {
 	 * @access   private
 	 * @var      string    $plugin_option    	The plugin option name where all the settings are stored.
 	 */
-	private $plugin_option;
+	protected $plugin_option;
 
 	/**
 	 * The cookie name of this plugin.
@@ -47,7 +47,7 @@ class WPMOZO_Wishlist_Lite_Public {
 	 * @access   private
 	 * @var      string    	$cookie_name		The cookie name for storing used id.
 	 */
-	private $cookie_name;
+	protected $cookie_name;
 
 	/**
 	 * Initialize the class and set its properties.
@@ -69,7 +69,8 @@ class WPMOZO_Wishlist_Lite_Public {
 	 * @since    1.0.0
 	 */
 	public function enqueue_styles() {
-		wp_enqueue_style( $this->plugin_name . '-public', plugin_dir_url( __FILE__ ) . 'assets/css/frontend.min.css', array(), $this->plugin_version, 'all' );
+		$css = plugin_dir_path( __FILE__ ) . 'assets/css/frontend.min.css';
+		wp_enqueue_style( $this->plugin_name . '-public', plugin_dir_url( __FILE__ ) . 'assets/css/frontend.min.css', array(), file_exists( $css ) ? filemtime( $css ) : $this->plugin_version, 'all' );
 	}
 
 	/**
@@ -79,12 +80,192 @@ class WPMOZO_Wishlist_Lite_Public {
 	 */
 	public function enqueue_scripts() {
 		$nonce 			= wp_create_nonce( $this->plugin_name . '-frontend-nonce' );
-		$wishlist_id 	= wpmozo_wishlist_lite()->get( 'default_wishlist' );
+		$wishlist_id 	= wpmozo_wishlist()->get( 'default_wishlist' );
 
+		$js = plugin_dir_path( __FILE__ ) . 'assets/js/frontend.min.js';
 		wp_register_script( 'twbsPagination', plugin_dir_url( __FILE__ ) . 'assets/js/twbsPagination.min.js', array(), '1.4.2', true );
-		wp_enqueue_script( $this->plugin_name . '-public', plugin_dir_url( __FILE__ ) . 'assets/js/frontend.min.js', array( 'jquery', 'twbsPagination' ), $this->plugin_version, false );
+		wp_enqueue_script( $this->plugin_name . '-public', plugin_dir_url( __FILE__ ) . 'assets/js/frontend.min.js', array( 'jquery', 'twbsPagination' ), file_exists( $js ) ? filemtime( $js ) : $this->plugin_version, false );
 		$current_url = get_permalink();
-		wp_localize_script( $this->plugin_name . '-public', 'wpmozo_wishlist_lite_frontend', array( 'default_wishlist' => absint( $wishlist_id ), 'ajaxurl' => admin_url( 'admin-ajax.php' ), 'ajax_nonce' => $nonce, 'current_url' => $current_url ) );
+		wp_localize_script( $this->plugin_name . '-public', 'wpmozo_wishlist_lite_frontend', array( 'default_wishlist' => absint( $wishlist_id ), 'ajaxurl' => admin_url( 'admin-ajax.php' ), 'ajax_nonce' => $nonce, 'current_url' => $current_url, 'i18n' => array( 'removed' => __( 'Item removed from wishlist.', 'wpmozo-wishlist-lite-for-woocommerce' ), /* translators: %d: number of products removed. */ 'removed_multiple' => __( '%d items removed from wishlist.', 'wpmozo-wishlist-lite-for-woocommerce' ), 'undo' => __( 'Undo', 'wpmozo-wishlist-lite-for-woocommerce' ) ) ) );
+	}
+
+	/**
+	 * Markup for one wishlist product card.
+	 *
+	 * Shared by the shortcode's first render and the AJAX pagination render so the
+	 * two can never drift. Extensions reuse it rather than replacing it: the
+	 * wpmozo_wishlist_card_* filters inject premium columns (variation, quantity,
+	 * saved price, select box, move-to-wishlist) at fixed anchors, and $read_only
+	 * drops the owner-only remove control for shared/single-list views.
+	 *
+	 * @since     2.0.0
+	 * @param     object    $wishlisted_product    Wishlisted-products row (product_id, wishlist_id, price).
+	 * @param     bool      $read_only             Hide owner-only controls (shared views). Default false.
+	 * @return    string
+	 */
+	public function wishlisted_product_row( $wishlisted_product, $read_only = false ) {
+		$_product = wc_get_product( $wishlisted_product->product_id );
+		if ( ! $_product ) {
+			return '';
+		}
+
+		static $delete_icon = null;
+		if ( null === $delete_icon ) {
+			ob_start();
+			include plugin_dir_path( __FILE__ ) . 'assets/images/delete.svg';
+			$delete_icon = ob_get_clean();
+		}
+
+		$product_id  = intval( $wishlisted_product->product_id );
+		$wishlist_id = intval( $wishlisted_product->wishlist_id );
+		$add_to_cart = do_shortcode( '[add_to_cart id="' . $product_id . '" style="" show_price="false"]' );
+		$add_to_cart = apply_filters( 'wpmozo_wishlist_card_add_to_cart', $add_to_cart, $wishlisted_product, $read_only );
+
+		// get_image() returns WC's placeholder for an imageless product, but a store
+		// can filter the placeholder away — keep an empty box so the row still lines
+		// up with its neighbours instead of collapsing the image column.
+		$image_html = $_product->get_image( 'woocommerce_thumbnail', array(), true );
+		if ( '' === trim( (string) $image_html ) ) {
+			$image_html = '<span class="wpmozo_wishlisted_product_no_image" aria-hidden="true"></span>';
+		}
+
+		$stock_status = wpmozo_wishlist()->is_product_in_stock( $_product )
+			? '<span class="wpmozo_wishlisted_product_in_stock">' . esc_html__( 'In stock', 'wpmozo-wishlist-lite-for-woocommerce' ) . '</span>'
+			: '<span class="wpmozo_wishlisted_product_out_of_stock">' . esc_html__( 'Out of stock', 'wpmozo-wishlist-lite-for-woocommerce' ) . '</span>';
+
+		$price_drop = $this->price_drop_badge( $wishlisted_product, $_product );
+
+		// Owner-only, so a shared/read-only view drops it.
+		$remove_button = '';
+		if ( ! $read_only ) {
+			$remove_button = sprintf(
+				'<button type="button" class="wpmozo_remove_wishlisted_product" aria-label="%1$s" title="%1$s">%2$s</button>',
+				esc_attr__( 'Remove from wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ),
+				wp_kses( $delete_icon, wpmozo_wishlist()->get( 'allowed_html_tags' ) )
+			);
+		}
+
+		// Extension anchors — Pro fills these to add its premium columns (select box,
+		// variation, saved price, quantity, move-to-wishlist) without replacing this
+		// renderer. All empty in Lite, so the card renders exactly as before.
+		$root_attributes = apply_filters( 'wpmozo_wishlist_card_root_attributes', '', $wishlisted_product, $read_only );
+		$root_class      = apply_filters( 'wpmozo_wishlist_card_root_class', '', $wishlisted_product, $read_only );
+		$before_image    = apply_filters( 'wpmozo_wishlist_card_before_image', '', $wishlisted_product, $read_only );
+		$after_title     = apply_filters( 'wpmozo_wishlist_card_after_title', '', $wishlisted_product, $read_only );
+		$before_price    = apply_filters( 'wpmozo_wishlist_card_before_price', '', $wishlisted_product, $read_only );
+		$after_price     = apply_filters( 'wpmozo_wishlist_card_after_price', '', $wishlisted_product, $read_only );
+		$extra_actions   = apply_filters( 'wpmozo_wishlist_card_actions', '', $wishlisted_product, $read_only );
+
+		return sprintf(
+			'<div data-product_id="%7$s" data-wishlist_id="%8$s"%10$s class="wpmozo_wishlisted_product%11$s">
+				%12$s<div class="wpmozo_wishlisted_product_image"><a href="%3$s" target="_blank">%1$s</a></div>
+				<h4 class="wpmozo_wishlisted_product_title"><a href="%3$s" target="_blank">%2$s</a>%13$s</h4>
+				%14$s<div class="wpmozo_wishlisted_product_current_price">%4$s%9$s</div>
+				%15$s<div class="wpmozo_wishlisted_product_stock_status">%5$s</div>
+				<div class="wpmozo_wishlisted_product_actions">
+					%6$s
+					%16$s
+					%17$s
+				</div>
+			</div>',
+			wp_kses_post( $image_html ),
+			esc_html( get_the_title( $product_id ) ),
+			esc_url( get_permalink( $product_id ) ),
+			wp_kses_post( $_product->get_price_html() ),
+			wp_kses_post( $stock_status ),
+			wp_kses_post( $add_to_cart ),
+			$product_id,
+			$wishlist_id,
+			$price_drop,
+			$root_attributes,
+			$root_class,
+			$before_image,
+			$after_title,
+			$before_price,
+			$after_price,
+			$extra_actions,
+			$remove_button
+		);
+	}
+
+	/**
+	 * Inline style rules for the price-drop badge's colour/size settings.
+	 *
+	 * Each override is emitted only when set, so a blank field keeps the colour and
+	 * size the stylesheet ships. Shared (protected) so an extension with its own
+	 * add_inline_styles() gets the same rules.
+	 *
+	 * @since     2.0.0
+	 * @access    protected
+	 * @param     mixed    $plugin_option    The saved settings array.
+	 * @return    array    Style rules to append.
+	 */
+	protected function price_drop_inline_styles( $plugin_option ) {
+		if ( ! is_array( $plugin_option ) ) {
+			return array();
+		}
+
+		$styles      = array();
+		$badge_font = isset( $plugin_option['price_drop_badge_font_size'] ) ? trim( $plugin_option['price_drop_badge_font_size'] ) : '';
+		$badge_color = isset( $plugin_option['price_drop_badge_text_color'] ) ? esc_attr( $plugin_option['price_drop_badge_text_color'] ) : '';
+
+		$badge_decl = '';
+		if ( '' !== $badge_font && preg_match( '/^[0-9]+(\.[0-9]+)?(px|pt|pc|em|rem|vh|vw|%)$/', $badge_font ) ) {
+			$badge_decl .= 'font-size:' . $badge_font . ';';
+			array_push( $styles, '.wpmozo_wishlist_enabled .wpmozo_wishlisted_product_price_drop .wpmozo_price_drop_arrow{width: ' . $badge_font . '; height:'. $badge_font .'}' );
+		}
+		if ( '' !== $badge_color ) {
+			$badge_decl .= 'color:' . $badge_color . ';';
+			array_push( $styles, '.wpmozo_wishlist_enabled .wpmozo_wishlisted_product_price_drop .wpmozo_price_drop_arrow{stroke: ' . $badge_color . ';}' );
+		}
+		if ( '' !== $badge_decl ) {
+			array_push( $styles, '.wpmozo_wishlist_enabled .wpmozo_wishlisted_product .wpmozo_wishlisted_product_price_drop span {' . $badge_decl . '}' );
+		}
+
+		return $styles;
+	}
+
+	/**
+	 * The price-drop badge for a wishlist row, or '' when there is no drop.
+	 *
+	 * The row keeps the price captured when the product was saved, so a lower
+	 * current price means it got cheaper since. Simple products only — a variable
+	 * product's saved price is a "from" figure that shifts with which variations
+	 * are in stock, so it would flag false drops.
+	 *
+	 * Shared (protected) so an extension that renders its own card markup gets the
+	 * same badge instead of reimplementing it.
+	 *
+	 * @since     2.0.0
+	 * @access    protected
+	 * @param     object        $wishlisted_product    Wishlisted-products row.
+	 * @param     WC_Product    $_product              The resolved product.
+	 * @return    string
+	 */
+	protected function price_drop_badge( $wishlisted_product, $_product ) {
+		if ( 'on' !== wpmozo_wishlist()->get_single_option( 'enable_price_drop_badge', 'on' ) ) {
+			return '';
+		}
+
+		$saved_price = isset( $wishlisted_product->price ) ? (float) $wishlisted_product->price : 0;
+		if ( ! $_product->is_type( 'simple' ) || $saved_price <= 0 ) {
+			return '';
+		}
+
+		$current_price = (float) $_product->get_price();
+		if ( $current_price <= 0 || $current_price >= $saved_price ) {
+			return '';
+		}
+
+		$badge_label = wpmozo_wishlist()->get_single_option( 'price_drop_badge_text', __( 'Price drop by', 'wpmozo-wishlist-lite-for-woocommerce' ) );
+		$drop_arrow   = '<svg class="wpmozo_price_drop_arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v13M6 12l6 6 6-6"/></svg>';
+
+		return sprintf(
+			'<div class="wpmozo_wishlisted_product_price_drop">%1$s<span class="wpmozo_price_drop_text">%2$s %3$s</span></div>',
+			$drop_arrow,
+			esc_html( $badge_label ),
+			wp_kses_post( wc_price( $saved_price - $current_price ) )
+		);
 	}
 
 	/**
@@ -321,11 +502,11 @@ class WPMOZO_Wishlist_Lite_Public {
 			}
 		}
 
-		$wishlist_button_position_loop = wpmozo_wishlist_lite()->get_single_option( 'wishlist_button_position_loop', 'after_thumbnail' );
+		$wishlist_button_position_loop = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_loop', 'after_thumbnail' );
 		$wishlist_button_position_loop = apply_filters( 'wpmozo_wishlist_button_position_loop', $wishlist_button_position_loop );
 
 		if ( 'after_thumbnail' === $wishlist_button_position_loop ) {
-			$wishlist_button_image_position_loop = wpmozo_wishlist_lite()->get_single_option( 'wishlist_button_position_on_image_loop', 'top_right' );
+			$wishlist_button_image_position_loop = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_on_image_loop', 'top_right' );
 			if ( 'top_left' === $wishlist_button_image_position_loop ) {
 				$style = '.woocommerce-page .product .wpmozo_wishlist_button_on_image, .wpmozo_wishlist_enabled .wpmozo_wishlist_button_on_image {
 					right: unset !important;
@@ -357,10 +538,14 @@ class WPMOZO_Wishlist_Lite_Public {
 			array_push( $styles, $style );
 		}
 
+		// Price-drop badge: font size and text colour. Each override is emitted only
+		// when set, so a blank field keeps the stylesheet default.
+		$styles = array_merge( $styles, $this->price_drop_inline_styles( $plugin_option ) );
+
 		if ( ! empty( $styles ) ) {
 			$styles = esc_html( implode( '', $styles ) );
 			$handle = $this->plugin_name . '-inline-styles';
-			wp_register_style( $handle, false );
+			wp_register_style( $handle, false, array(), $this->plugin_version );
 			wp_enqueue_style( $handle );
 			wp_add_inline_style( $handle, $styles );
 		}
@@ -378,15 +563,16 @@ class WPMOZO_Wishlist_Lite_Public {
 		array_push( $classes, 'wpmozo_wishlist_enabled' );
 
 		if ( is_singular( 'product' ) ) {
-        	$button_position = wpmozo_wishlist_lite()->get_single_option( 'wishlist_button_position_single', 'after_add_to_cart' );
+        	$button_position = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_single', 'after_add_to_cart' );
         	array_push( $classes, 'wpmozo_wishlist_button_' . $button_position  );
         }
 
-        if ( 'on' === wpmozo_wishlist_lite()->get_single_option( 'remove_from_wishlist', 'off' ) ) {
+        if ( 'on' === wpmozo_wishlist()->get_single_option( 'remove_from_wishlist', 'off' ) ) {
 			array_push( $classes, 'wpmozo_wishlist_secondary_click_enabled' );
 		}
 
-		return array_merge( $class, $classes );
+		// Pro appends its multiple-wishlist body classes here.
+		return apply_filters( 'wpmozo_wishlist_body_classes', array_merge( $class, $classes ) );
 	}
 
 	/**
@@ -413,11 +599,11 @@ class WPMOZO_Wishlist_Lite_Public {
 		global $product;
 
 		if ( ! $product instanceof WC_Product ) {
-        	$product = wc_get_product( get_the_ID() );
+        	$product = wc_get_product( get_the_ID() );  // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WooCommerce's global, populated not defined.
     	}
 
     	if ( $product ) {
-    		$wishlist_button_position_single = wpmozo_wishlist_lite()->get_single_option( 'wishlist_button_position_single', 'after_add_to_cart' );
+    		$wishlist_button_position_single = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_single', 'after_add_to_cart' );
 			$wishlist_button_position_single = apply_filters( 'wpmozo_wishlist_button_position_single', $wishlist_button_position_single );
 
 			switch ( $wishlist_button_position_single ) {
@@ -425,7 +611,7 @@ class WPMOZO_Wishlist_Lite_Public {
 					if ( $product->is_in_stock() ) {
 						add_action( 'woocommerce_before_add_to_cart_button', array( $this, 'product_wishlist_button' ), 10 );
 					} else {
-						if ( wpmozo_wishlist_lite()->is_using_block_template( 'single-product' ) ) {
+						if ( wpmozo_wishlist()->is_using_block_template( 'single-product' ) ) {
 							add_filter( 'render_block_woocommerce/add-to-cart-form', array( $this, 'wishlist_before_add_to_cart' ), 10, 3 );
 						} else {
 							add_action( 'woocommerce_single_product_summary', array( $this, 'product_wishlist_button' ), 29 );
@@ -437,7 +623,7 @@ class WPMOZO_Wishlist_Lite_Public {
 					if ( $product->is_in_stock() ) {
 						add_action( 'woocommerce_after_add_to_cart_button', array( $this, 'product_wishlist_button' ), 10 );
 					} else {
-						if ( wpmozo_wishlist_lite()->is_using_block_template( 'single-product' ) ) {
+						if ( wpmozo_wishlist()->is_using_block_template( 'single-product' ) ) {
 							add_filter( 'render_block_woocommerce/add-to-cart-form', array( $this, 'wishlist_after_add_to_cart' ), 10, 3 );
 						} else {
 							add_action( 'woocommerce_single_product_summary', array( $this, 'product_wishlist_button' ), 30 );
@@ -459,13 +645,13 @@ class WPMOZO_Wishlist_Lite_Public {
 	 */
 	public function add_wishlist_button_for_loop() {
 		
-		$wishlist_button_position_loop = wpmozo_wishlist_lite()->get_single_option( 'wishlist_button_position_loop', 'after_thumbnail' );
+		$wishlist_button_position_loop = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_loop', 'after_thumbnail' );
 		$wishlist_button_position_loop = apply_filters( 'wpmozo_wishlist_button_position_loop', $wishlist_button_position_loop );
 
 
 		switch ( $wishlist_button_position_loop ) {
 			case 'after_thumbnail':
-				if ( wpmozo_wishlist_lite()->is_using_block_template( 'archive-product' ) ) {
+				if ( wpmozo_wishlist()->is_using_block_template( 'archive-product' ) ) {
 					add_filter( 'render_block_woocommerce/product-image', array( $this, 'wishlist_on_image' ), 10, 3 );
 				} else {
 					add_action( 'woocommerce_before_shop_loop_item', array( $this, 'wishlist_button' ), 9, 3 );
@@ -473,7 +659,7 @@ class WPMOZO_Wishlist_Lite_Public {
 				break;
 
 			case 'before_add_to_cart':
-				if ( wpmozo_wishlist_lite()->is_using_block_template( 'archive-product' ) ) {
+				if ( wpmozo_wishlist()->is_using_block_template( 'archive-product' ) ) {
 					add_filter( 'render_block_woocommerce/product-button', array( $this, 'wishlist_before_add_to_cart' ), 10, 3 );
 				} else {
 					add_action( 'woocommerce_after_shop_loop_item', array( $this, 'wishlist_button' ), 9, 3 );
@@ -481,7 +667,7 @@ class WPMOZO_Wishlist_Lite_Public {
 				break;
 
 			case 'after_add_to_cart':
-				if ( wpmozo_wishlist_lite()->is_using_block_template( 'archive-product' ) ) {
+				if ( wpmozo_wishlist()->is_using_block_template( 'archive-product' ) ) {
 					add_filter( 'render_block_woocommerce/product-button', array( $this, 'wishlist_after_add_to_cart' ), 10, 3 );
 				} else {
 					add_action( 'woocommerce_after_shop_loop_item', array( $this, 'wishlist_button' ), 11, 3 );
@@ -641,7 +827,7 @@ class WPMOZO_Wishlist_Lite_Public {
 		array_push( $classes, 'wpmozo_add_to_wishlist_button' );
 
 		if ( $loop ) {
-			$wishlist_button_position_loop = wpmozo_wishlist_lite()->get_single_option( 'wishlist_button_position_loop', 'after_thumbnail' );
+			$wishlist_button_position_loop = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_loop', 'after_thumbnail' );
 			$wishlist_button_position_loop = apply_filters( 'wpmozo_wishlist_button_position_loop', $wishlist_button_position_loop );
 			if ( 'after_thumbnail' === $wishlist_button_position_loop && ! is_cart() ) {
 				array_push( $classes, 'wpmozo_wishlist_button_on_image' );
@@ -649,9 +835,9 @@ class WPMOZO_Wishlist_Lite_Public {
 		}
 
 		if ( $echo ) {
-			echo wp_kses( $this->add_to_wishlist_button( $product_id, $classes, $loop ), wpmozo_wishlist_lite()->get('allowed_html_tags') );
+			echo wp_kses( $this->add_to_wishlist_button( $product_id, $classes, $loop ), wpmozo_wishlist()->get('allowed_html_tags') );
 		} else {
-			return wp_kses( $this->add_to_wishlist_button( $product_id, $classes, $loop ), wpmozo_wishlist_lite()->get('allowed_html_tags') );
+			return wp_kses( $this->add_to_wishlist_button( $product_id, $classes, $loop ), wpmozo_wishlist()->get('allowed_html_tags') );
 		}
 	}
 
@@ -665,14 +851,14 @@ class WPMOZO_Wishlist_Lite_Public {
 	 * @param 	 bool 		$loop
 	 * @return   string
 	 */
-	private function add_to_wishlist_button( $product_id = 0, $classes = array(), $loop = true ) {
+	protected function add_to_wishlist_button( $product_id = 0, $classes = array(), $loop = true ) {
 		$product_id 	= intval( $product_id );
 		$is_wishlisted 	= $this->is_wishlisted( $product_id );
 
 		$wishlist_text  = sprintf(
 			// translators: %s: Add to Wishlist Custom Text
 			esc_html__( '%s', 'wpmozo-wishlist-lite-for-woocommerce' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings
-			wpmozo_wishlist_lite()->get_single_option( 'add_to_wishlist_text', esc_html__( 'Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+			wpmozo_wishlist()->get_single_option( 'add_to_wishlist_text', esc_html__( 'Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) )
 		);
 
 		$wishlist_text  = apply_filters( 'wpmozo_add_to_wishlist_text', $wishlist_text );
@@ -682,8 +868,15 @@ class WPMOZO_Wishlist_Lite_Public {
 		$hook 			= $loop ? 'loop' : 'single';
 		$default_type   = $loop ? 'icon' : 'text_icon';
 
-		$button_type 	= wpmozo_wishlist_lite()->get_single_option( "wishlist_button_type_{$hook}", $default_type );
+		$button_type 	= wpmozo_wishlist()->get_single_option( "wishlist_button_type_{$hook}", $default_type );
 		$button_type 	= apply_filters( "wpmozo_wishlist_button_type_{$hook}", $button_type );
+
+		// The cart row is rendered through the loop path but has a control of its own,
+		// since a cart line has less room than a product tile.
+		if ( is_cart() ) {
+			$button_type = wpmozo_wishlist()->get_single_option( 'wishlist_button_type_cart', 'icon' );
+			$button_type = apply_filters( 'wpmozo_wishlist_button_type_cart', $button_type );
+		}
 
 		ob_start();
 		include plugin_dir_path( __FILE__ ) . 'assets/images/heart-1.svg';
@@ -709,7 +902,7 @@ class WPMOZO_Wishlist_Lite_Public {
 			$wishlist_text = sprintf(
 				// translators: %s: Move to Wishlist Custom Text
 				esc_html__( '%s', 'wpmozo-wishlist-lite-for-woocommerce' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings
-				wpmozo_wishlist_lite()->get_single_option( 'move_to_wishlist_text', esc_html__( 'Move to Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+				wpmozo_wishlist()->get_single_option( 'move_to_wishlist_text', esc_html__( 'Move to Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) )
 			);
 			$title_text = $wishlist_text;
 			array_push( $classes, 'wpmozo_move_to_wishlist_button' );
@@ -723,7 +916,7 @@ class WPMOZO_Wishlist_Lite_Public {
 
 		$show_wishlisted = true;
 
-		if ( 'on' === wpmozo_wishlist_lite()->get_single_option( 'enable_wishlist_on_login', 'on' ) && ! is_user_logged_in() ) {
+		if ( 'on' === wpmozo_wishlist()->get_single_option( 'enable_wishlist_on_login', 'on' ) && ! is_user_logged_in() ) {
 			$show_wishlisted = false;
 		}
 
@@ -731,14 +924,14 @@ class WPMOZO_Wishlist_Lite_Public {
 			$wishlist_text = sprintf(
 				// translators: %s: Wishlisted Custom Text
 				esc_html__( '%s', 'wpmozo-wishlist-lite-for-woocommerce' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings
-				wpmozo_wishlist_lite()->get_single_option( 'added_to_wishlist_text', esc_html__( 'Wishlisted', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+				wpmozo_wishlist()->get_single_option( 'added_to_wishlist_text', esc_html__( 'Wishlisted', 'wpmozo-wishlist-lite-for-woocommerce' ) )
 			);
 			
 			array_push( $classes, 'wpmozo_wishlisted' );
 			$title_text = $wishlist_text;
 
-			if ( 'on' === wpmozo_wishlist_lite()->get_single_option( 'remove_from_wishlist', 'off' ) ) {
-				$title_text = wpmozo_wishlist_lite()->get_single_option( 'remove_from_wishlist_text',  esc_html__( 'Remove from Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) );
+			if ( 'on' === wpmozo_wishlist()->get_single_option( 'remove_from_wishlist', 'off' ) ) {
+				$title_text = wpmozo_wishlist()->get_single_option( 'remove_from_wishlist_text',  esc_html__( 'Remove from Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) );
 			}
 
 			if ( 'icon' === $button_type ) {
@@ -759,13 +952,13 @@ class WPMOZO_Wishlist_Lite_Public {
 		$button_classes = implode( ' ', $button_classes );
 
 		global $wp;
-		$wishlist_id 	= wpmozo_wishlist_lite()->get( 'default_wishlist' );
+		$wishlist_id 	= wpmozo_wishlist()->get( 'default_wishlist' );
 		$query_args 	= array(
 			'add_to_wishlist' => absint( $product_id ),
 			'wishlist_id'     => absint( $wishlist_id ),
 		);
 
-		if ( $is_wishlisted && 'on' === wpmozo_wishlist_lite()->get_single_option( 'remove_from_wishlist', 'off' ) ) {
+		if ( $is_wishlisted && 'on' === wpmozo_wishlist()->get_single_option( 'remove_from_wishlist', 'off' ) ) {
 			unset( $query_args['wishlist_id'] );
 		}
 
@@ -784,7 +977,7 @@ class WPMOZO_Wishlist_Lite_Public {
 			esc_attr( $title_text ),
 			absint( $product_id ),
 			esc_attr( $button_type ),
-			wp_kses( $wishlist_text, wpmozo_wishlist_lite()->get('allowed_html_tags') )
+			wp_kses( $wishlist_text, wpmozo_wishlist()->get('allowed_html_tags') )
 		);
 
         /**
@@ -802,7 +995,7 @@ class WPMOZO_Wishlist_Lite_Public {
         if ( $button ) {
         	return sprintf(
 				'<div class="wpmozo_wishlist_button_wrapper">%1$s</div>',
-				wp_kses( $button, wpmozo_wishlist_lite()->get('allowed_html_tags') )
+				wp_kses( $button, wpmozo_wishlist()->get('allowed_html_tags') )
 			);
         }
 
@@ -817,6 +1010,10 @@ class WPMOZO_Wishlist_Lite_Public {
 	public function move_to_wishlist_button( $remove, $cart_item_key ) {
 		global $woocommerce;
 
+		if ( 'after_remove' !== $this->cart_button_position() ) {
+			return $remove;
+		}
+
 		if ( is_cart() && ! wp_doing_ajax() ) {
 			$cart_item = $woocommerce->cart->get_cart()[$cart_item_key];
 
@@ -827,6 +1024,39 @@ class WPMOZO_Wishlist_Lite_Public {
 		}
 
 		return $remove;
+	}
+
+	/**
+	 * The same button under the product's name instead of beside the remove cross.
+	 *
+	 * @since    2.0.0
+	 * @access   public
+	 * @param 	 array 	 $cart_item
+	 * @param 	 string  $cart_item_key
+	 */
+	public function move_to_wishlist_button_after_name( $cart_item, $cart_item_key ) {
+		if ( 'after_name' !== $this->cart_button_position() ) {
+			return;
+		}
+
+		if ( ! is_cart() || wp_doing_ajax() || ! is_array( $cart_item ) ) {
+			return;
+		}
+
+		echo wp_kses( $this->wishlist_button( true, $cart_item['product_id'], false ), wpmozo_wishlist()->get('allowed_html_tags') );
+	}
+
+	/**
+	 * Where the cart row's button goes, or 'none' to leave the row alone.
+	 *
+	 * @since     2.0.0
+	 * @access    protected
+	 * @return    string
+	 */
+	protected function cart_button_position() {
+		$position = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_cart', 'after_remove' );
+
+		return apply_filters( 'wpmozo_wishlist_button_position_cart', $position );
 	}
 
 	/**
@@ -845,25 +1075,27 @@ class WPMOZO_Wishlist_Lite_Public {
 		}
 
 		global $wpdb;
-		$table 		= wpmozo_wishlist_lite()->get( 'plugins_table', array( 'table' => 'products' ) );
-		$user_id 	= wpmozo_wishlist_lite()->get( 'current_user' );
+		$table 		= wpmozo_wishlist()->get( 'plugins_table', array( 'table' => 'products' ) );
+		$user_id 	= wpmozo_wishlist()->get( 'current_user' );
 
 		if ( is_integer( $user_id ) ) {
 			$user_id 	= intval( $user_id );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 			$id 	 	= $wpdb->get_var(
 				$wpdb->prepare(
-					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					"SELECT `id` FROM `$table` WHERE `product_id` = %d AND `user_id` = %d",
+					"SELECT `id` FROM %i WHERE `product_id` = %d AND `user_id` = %d",
+	        		$table,
 	        		$product_id,
 					$user_id
 				)
 			);
 		} else if ( ! is_bool( $user_id ) ) {
 			$user_id = sanitize_text_field( $user_id );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 			$id = $wpdb->get_var(
 				$wpdb->prepare(
-					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					"SELECT `id` FROM `$table` WHERE `product_id` = %d AND `cookie_id` = %s",
+					"SELECT `id` FROM %i WHERE `product_id` = %d AND `cookie_id` = %s",
+	        		$table,
 	        		$product_id,
 					$user_id
 				)
@@ -893,7 +1125,7 @@ class WPMOZO_Wishlist_Lite_Public {
         	);
         }
 
-		if ( 'on' === wpmozo_wishlist_lite()->get_single_option( 'enable_wishlist_on_login', 'on' ) && ! is_user_logged_in() ) {
+		if ( 'on' === wpmozo_wishlist()->get_single_option( 'enable_wishlist_on_login', 'on' ) && ! is_user_logged_in() ) {
 			wp_send_json(
         		array(
 	        		'success' 		=> false,
@@ -913,7 +1145,7 @@ class WPMOZO_Wishlist_Lite_Public {
         	);
 		}
 
-		$user_id 			= wpmozo_wishlist_lite()->get( 'current_user', array( 'create' => true ) );
+		$user_id 			= wpmozo_wishlist()->get( 'current_user', array( 'create' => true ) );
 		$is_wishlisted 		= $this->is_wishlisted( $product_id );
 		$move_to_wishlist 	= isset( $_POST['move_to_wishlist'] ) && 'yes' === sanitize_text_field( wp_unslash( $_POST['move_to_wishlist'] ) ) ? true : false;
 		$button_type		= isset( $_POST['button_type'] ) ? sanitize_text_field( wp_unslash( $_POST['button_type'] ) ) : 'text_icon';
@@ -958,7 +1190,7 @@ class WPMOZO_Wishlist_Lite_Public {
 				$wishlist_text = sprintf(
 					// translators: %s: Wishlisted Custom Text
 					esc_html__( '%s', 'wpmozo-wishlist-lite-for-woocommerce' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings
-					wpmozo_wishlist_lite()->get_single_option( 'added_to_wishlist_text', esc_html__( 'Wishlisted', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+					wpmozo_wishlist()->get_single_option( 'added_to_wishlist_text', esc_html__( 'Wishlisted', 'wpmozo-wishlist-lite-for-woocommerce' ) )
 				);
 
 				$wishlisted_title_text = $wishlist_text;
@@ -973,13 +1205,13 @@ class WPMOZO_Wishlist_Lite_Public {
 				
 				$result = array(
 					'success' 				=> true,
-					'notification'   		=> $this->notification( wpmozo_wishlist_lite()->get_single_option( 'added_to_wishlist_notification_text', 'Item Wishlisted' ), $product_id ),
+					'notification'   		=> $this->notification( wpmozo_wishlist()->get_single_option( 'added_to_wishlist_notification_text', 'Item Wishlisted' ), $product_id ),
 					'wishlisted_text'		=> $wishlist_text,
 					'wishlisted_title_text' => $wishlisted_title_text
 				);
 
-				if ( 'on' === wpmozo_wishlist_lite()->get_single_option( 'remove_from_wishlist', 'off' ) ) {
-					$result['remove_from_wishlist_title_text'] = wpmozo_wishlist_lite()->get_single_option( 'remove_from_wishlist_text',  esc_html__( 'Remove from Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) );
+				if ( 'on' === wpmozo_wishlist()->get_single_option( 'remove_from_wishlist', 'off' ) ) {
+					$result['remove_from_wishlist_title_text'] = wpmozo_wishlist()->get_single_option( 'remove_from_wishlist_text',  esc_html__( 'Remove from Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) );
 				}
 
 				if ( $move_to_wishlist ) {
@@ -992,7 +1224,7 @@ class WPMOZO_Wishlist_Lite_Public {
 			$wishlist_text = sprintf(
 				// translators: %s: Wishlisted Custom Text
 				esc_html__( '%s', 'wpmozo-wishlist-lite-for-woocommerce' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings
-				wpmozo_wishlist_lite()->get_single_option( 'added_to_wishlist_text', esc_html__( 'Wishlisted', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+				wpmozo_wishlist()->get_single_option( 'added_to_wishlist_text', esc_html__( 'Wishlisted', 'wpmozo-wishlist-lite-for-woocommerce' ) )
 			);
 
 			$wishlisted_title_text = $wishlist_text;
@@ -1007,14 +1239,14 @@ class WPMOZO_Wishlist_Lite_Public {
 
 			$result = array(
 				'success' 				=> true,
-				'notification'   		=> $this->notification( wpmozo_wishlist_lite()->get_single_option( 'already_in_wishlist_notification_text', esc_html__( 'Already in Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) ), $product_id ),
+				'notification'   		=> $this->notification( wpmozo_wishlist()->get_single_option( 'already_in_wishlist_notification_text', esc_html__( 'Already in Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) ), $product_id ),
 				'wishlisted_text'		=> $wishlist_text,
 				'wishlisted_title_text' => $wishlisted_title_text
 			);
 
 
-			if ( 'on' === wpmozo_wishlist_lite()->get_single_option( 'remove_from_wishlist', 'off' ) ) {
-				$result['remove_from_wishlist_title_text'] = wpmozo_wishlist_lite()->get_single_option( 'remove_from_wishlist_text',  esc_html__( 'Remove from Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) );
+			if ( 'on' === wpmozo_wishlist()->get_single_option( 'remove_from_wishlist', 'off' ) ) {
+				$result['remove_from_wishlist_title_text'] = wpmozo_wishlist()->get_single_option( 'remove_from_wishlist_text',  esc_html__( 'Remove from Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) );
 			}
 
 			if ( $move_to_wishlist ) {
@@ -1036,7 +1268,7 @@ class WPMOZO_Wishlist_Lite_Public {
 	 * @param 	 string 	$message
 	 * @return   string
 	 */
-	private function notification( $message = '', $product_id = 0 ) {
+	protected function notification( $message = '', $product_id = 0 ) {
 		$product_id = intval( $product_id );
 
 		if ( 0 === $product_id && '' === trim( $message ) ) {
@@ -1058,7 +1290,7 @@ class WPMOZO_Wishlist_Lite_Public {
 				%1$s
 				<span>%2$s</span>
 			</div>',
-			isset( $image ) ? wp_kses( $image, wpmozo_wishlist_lite()->get('allowed_html_tags') ) : '',
+			isset( $image ) ? wp_kses( $image, wpmozo_wishlist()->get('allowed_html_tags') ) : '',
 			esc_html( $message )
 		);
 	}
@@ -1070,7 +1302,7 @@ class WPMOZO_Wishlist_Lite_Public {
 	 * @access   private
 	 * @return   boolean
 	 */
-	private function destroy_cookie() {
+	protected function destroy_cookie() {
 		$cookie_name = $this->cookie_name;
 
 		if ( '' === $cookie_name ) {
@@ -1085,6 +1317,71 @@ class WPMOZO_Wishlist_Lite_Public {
 	}
 
 	/**
+	 * Delete guest wishlists whose cookie has expired.
+	 *
+	 * Nothing can tell the server that a cookie is gone — a guest who cleared their
+	 * browser looks the same as one who has not been back. But create_user() issues
+	 * the cookie once and never refreshes it, and the wishlist row is written in the
+	 * same request, so `created_on` plus the configured duration is precisely when
+	 * the guest lost access. After that the rows are unreachable and would otherwise
+	 * accumulate forever. A day of grace covers clock differences.
+	 *
+	 * @since     2.0.0
+	 * @access    public
+	 * @return    int    Number of wishlists deleted.
+	 */
+	public function cleanup_expired_guest_wishlists() {
+		$cookie_days = absint( wpmozo_wishlist()->get_single_option( 'cookie_duration', 30 ) );
+		$cookie_days = $cookie_days > 0 ? $cookie_days : 30;
+		$cutoff 	 = time() - ( ( $cookie_days + 1 ) * DAY_IN_SECONDS );
+
+		global $wpdb;
+		$wishlist_table = wpmozo_wishlist()->get( 'plugins_table', array( 'table' => 'wishlist' ) );
+		$products_table = wpmozo_wishlist()->get( 'plugins_table', array( 'table' => 'products' ) );
+
+		// created_on is stored as a unix timestamp in a varchar column, so compare numerically.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
+		$expired = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT `id` FROM %i WHERE `user_id` = 0 AND `cookie_id` != '' AND CAST( `created_on` AS UNSIGNED ) < %d LIMIT 500",
+				$wishlist_table,
+				$cutoff
+			)
+		);
+
+		if ( empty( $expired ) ) {
+			return 0;
+		}
+
+		$expired 	  = array_map( 'absint', $expired );
+		$placeholders = implode( ',', array_fill( 0, count( $expired ), '%d' ) );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
+		$wpdb->query(
+			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"DELETE FROM %i WHERE `wishlist_id` IN ($placeholders)",
+				$products_table,
+				...$expired
+			)
+		);
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
+		$wpdb->query(
+			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"DELETE FROM %i WHERE `id` IN ($placeholders)",
+				$wishlist_table,
+				...$expired
+			)
+		);
+
+		return count( $expired );
+	}
+
+	/**
 	 * Insert Product in the database.
 	 *
 	 * @since    1.0.0
@@ -1096,7 +1393,7 @@ class WPMOZO_Wishlist_Lite_Public {
 	 * @param 	 string 	$status
 	 * @return   integer
 	 */
-	private function create_wishlist( $user_id, $created_on, $wishlist_name = 'My Wishlist', $privacy = 'private', $status = 'published' ) {
+	protected function create_wishlist( $user_id, $created_on, $wishlist_name = 'My Wishlist', $privacy = 'private', $status = 'published' ) {
 		$cookie_id 	= ! is_user_logged_in() ? trim( sanitize_text_field( $user_id ) ) : '';
 		$user_id 	= is_user_logged_in() ? intval( $user_id ) : 0;
 
@@ -1105,7 +1402,7 @@ class WPMOZO_Wishlist_Lite_Public {
 		}
 
 		global $wpdb;
-		$table 			= wpmozo_wishlist_lite()->get( 'plugins_table', array( 'table' => 'wishlist' ) );
+		$table 			= wpmozo_wishlist()->get( 'plugins_table', array( 'table' => 'wishlist' ) );
 		$name  			= trim( sanitize_text_field( $wishlist_name ) );
 		$privacy		= trim( sanitize_text_field( $privacy ) );
 		$status			= trim( sanitize_text_field( $status ) );
@@ -1114,7 +1411,7 @@ class WPMOZO_Wishlist_Lite_Public {
 		$wishlist_id 	= null;
 
 		if ( is_user_logged_in() ) {
-			$wishlists = wpmozo_wishlist_lite()->get( 'wishlists',
+			$wishlists = wpmozo_wishlist()->get( 'wishlists',
 				array(
 					'user_id' => $user_id
 				)
@@ -1122,17 +1419,18 @@ class WPMOZO_Wishlist_Lite_Public {
 			if ( empty( $wishlists ) ) {
 				$is_default = '1';
 			} else {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 				$wishlist_id = $wpdb->get_var(
 					$wpdb->prepare(
-						// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-						"SELECT `id` FROM `$table` WHERE `name` = %s AND `user_id` = %d",
+						"SELECT `id` FROM %i WHERE `name` = %s AND `user_id` = %d",
+		        		$table,
 		        		$name,
 						$user_id
 					)
 				);
 			}
 		} else {
-			$wishlists = wpmozo_wishlist_lite()->get( 'wishlists',
+			$wishlists = wpmozo_wishlist()->get( 'wishlists',
 				array(
 					'user_id' => $cookie_id
 				)
@@ -1140,10 +1438,11 @@ class WPMOZO_Wishlist_Lite_Public {
 			if ( empty( $wishlists ) ) {
 				$is_default = '1';
 			} else {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 				$wishlist_id = $wpdb->get_var(
 					$wpdb->prepare(
-						// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-						"SELECT `id` FROM `$table` WHERE `name` = %s AND `cookie_id` = %s",
+						"SELECT `id` FROM %i WHERE `name` = %s AND `cookie_id` = %s",
+		        		$table,
 		        		$name,
 						$cookie_id
 					)
@@ -1152,10 +1451,11 @@ class WPMOZO_Wishlist_Lite_Public {
 		}
 		
 		if ( is_null( $wishlist_id ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 			$row = $wpdb->query(
 				$wpdb->prepare(
-					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					"INSERT INTO `$table` ( `name`, `user_id`, `cookie_id`, `privacy`, `status`, `is_default`, `created_on` ) VALUES ( %s, %d, %s, %s, %s, %s, %s )",
+					"INSERT INTO %i ( `name`, `user_id`, `cookie_id`, `privacy`, `status`, `is_default`, `created_on` ) VALUES ( %s, %d, %s, %s, %s, %s, %s )",
+	        		$table,
 	        		$name,
 	        		$user_id,
 	        		$cookie_id,
@@ -1185,7 +1485,7 @@ class WPMOZO_Wishlist_Lite_Public {
 	 * @param 	 string 	$added_on
 	 * @return   boolean
 	 */
-	private function add_product( $user_id, $wishlist_id, $product_id, $price, $added_on ) {
+	protected function add_product( $user_id, $wishlist_id, $product_id, $price, $added_on ) {
 		$wishlist_id	= intval( $wishlist_id );
 		$product_id 	= intval( $product_id );
 		$product_name  	= sanitize_text_field( get_the_title( $product_id ) );
@@ -1197,14 +1497,15 @@ class WPMOZO_Wishlist_Lite_Public {
 		}
 
 		global $wpdb;
-		$table  	= wpmozo_wishlist_lite()->get( 'plugins_table', array( 'table' => 'products' ) );
+		$table  	= wpmozo_wishlist()->get( 'plugins_table', array( 'table' => 'products' ) );
 		$price 		= floatval( $price );
 		$added_on 	= sanitize_text_field( $added_on );
 
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 		$row = (bool) $wpdb->query(
 			$wpdb->prepare(
-				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				"INSERT INTO `$table` ( `wishlist_id`, `user_id`, `cookie_id`, `product_id`, `product_name`, `price`, `added_on` ) VALUES ( %d, %d, %s, %d, %s, %f, %s )",
+				"INSERT INTO %i ( `wishlist_id`, `user_id`, `cookie_id`, `product_id`, `product_name`, `price`, `added_on` ) VALUES ( %d, %d, %s, %d, %s, %f, %s )",
+        		$table,
         		$wishlist_id,
         		$user_id,
         		$cookie_id,
@@ -1234,45 +1535,17 @@ class WPMOZO_Wishlist_Lite_Public {
 		$offset 		= $page > 1 ? absint( ( $page - 1 ) * $limit ) : 0;
 
 		$args = array(
-			'user_id'		=> wpmozo_wishlist_lite()->get( 'current_user' ),
+			'user_id'		=> wpmozo_wishlist()->get( 'current_user' ),
 			'limit' 		=> $limit,
 			'offset' 		=> $offset
 		);
 
-		$wishlisted_products = wpmozo_wishlist_lite()->get( 'products', $args );
+		$wishlisted_products = wpmozo_wishlist()->get( 'products', $args );
 
 		if ( $wishlisted_products && ! is_null( $wishlisted_products ) ) {
-			ob_start();
-			include plugin_dir_path( __FILE__ ) . 'assets/images/delete.svg';
-			$delete_icon = ob_get_contents();
-			ob_end_clean();
-
 			$products = '';
 			foreach( $wishlisted_products as $wishlisted_product ) {
-				$_product = wc_get_product( $wishlisted_product->product_id );
-				if ( $_product ) {
-					$add_to_cart 	= do_shortcode('[add_to_cart id="' . $wishlisted_product->product_id . '" style="" show_price="false"]');
-					$stock_status 	= wpmozo_wishlist_lite()->is_product_in_stock( $_product ) ? '<span class="wpmozo_panel_product_in_stock">In stock</span>' : '<span class="wpmozo_panel_product_out_of_stock">Out of stock</span>';
-				 	$products .= sprintf(
-						'<div data-product_id="%8$s" data-wishlist_id="%9$s" class="wpmozo_wishlisted_product">
-							<div class="wpmozo_wishlisted_product_image"><a href="%3$s" target="_blank">%1$s</a></div>
-							<h4 class="wpmozo_wishlisted_product_title"><a href="%3$s" target="_blank">%2$s</a></h4>
-							<div class="wpmozo_wishlisted_product_current_price">%4$s</div>
-							<div class="wpmozo_wishlisted_product_stock_status">%5$s</div>
-							%6$s
-							<div class="wpmozo_remove_wishlisted_product">%7$s</div>
-						</div>',
-						wp_kses_post( $_product->get_image( 'woocommerce_thumbnail', array(), true ) ),
-						esc_html( get_the_title( $wishlisted_product->product_id ) ),
-						esc_url( get_permalink( $wishlisted_product->product_id ) ),
-						wp_kses_post( $_product->get_price_html() ),
-						wp_kses_post( $stock_status ),
-						wp_kses_post( $add_to_cart ),
-						wp_kses( $delete_icon, wpmozo_wishlist_lite()->get('allowed_html_tags') ),
-						intval( $wishlisted_product->product_id ),
-						intval( $wishlisted_product->wishlist_id )
-					);
-				}
+				$products .= $this->wishlisted_product_row( $wishlisted_product );
 			}
 			wp_send_json(
 				array(
@@ -1305,9 +1578,9 @@ class WPMOZO_Wishlist_Lite_Public {
 
 		$limit 			= 15;
 		$args 			= array(
-			'user_id' 	=> wpmozo_wishlist_lite()->get( 'current_user' ),
+			'user_id' 	=> wpmozo_wishlist()->get( 'current_user' ),
 		);
-		$total_products = wpmozo_wishlist_lite()->get( 'products_count', $args );
+		$total_products = wpmozo_wishlist()->get( 'products_count', $args );
 		$total_pages 	= $total_products > 1 ? intval( ceil( $total_products / $limit ) ) : 1;
 
 		wp_send_json(
@@ -1347,8 +1620,8 @@ class WPMOZO_Wishlist_Lite_Public {
         	);
         }
 
-        $user_id 		= wpmozo_wishlist_lite()->get( 'current_user' );
-		$products_table = wpmozo_wishlist_lite()->get( 'plugins_table', array( 'table' => 'products' ) );
+        $user_id 		= wpmozo_wishlist()->get( 'current_user' );
+		$products_table = wpmozo_wishlist()->get( 'plugins_table', array( 'table' => 'products' ) );
 		$rows_affected  = false;
         
         global $wpdb;
@@ -1357,22 +1630,26 @@ class WPMOZO_Wishlist_Lite_Public {
 		
 		if ( is_integer( $user_id ) ) {
 			$user_id = intval( $user_id );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 			$rows_affected = $wpdb->query(
 				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 				$wpdb->prepare(
 					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					"DELETE FROM $products_table WHERE `user_id` = %d AND `product_id` IN ($product_ids_placeholders)",
+					"DELETE FROM %i WHERE `user_id` = %d AND `product_id` IN ($product_ids_placeholders)",
+					$products_table,
 					$user_id,
 					...$product_ids
 				)
 			);
 		} else if ( ! is_bool( $user_id ) ) {
 			$user_id = sanitize_text_field( $user_id );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 			$rows_affected = $wpdb->query(
 				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 				$wpdb->prepare(
 					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					"DELETE FROM $products_table WHERE `cookie_id` = %s AND `product_id` IN ($product_ids_placeholders)",
+					"DELETE FROM %i WHERE `cookie_id` = %s AND `product_id` IN ($product_ids_placeholders)",
+					$products_table,
 					$user_id,
 					...$product_ids
 				)
@@ -1388,7 +1665,7 @@ class WPMOZO_Wishlist_Lite_Public {
 			$wishlist_text = sprintf(
 				// translators: %s: Add to Wishlist Custom Text
 				esc_html__( '%s', 'wpmozo-wishlist-lite-for-woocommerce' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings
-				wpmozo_wishlist_lite()->get_single_option( 'add_to_wishlist_text', esc_html__( 'Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+				wpmozo_wishlist()->get_single_option( 'add_to_wishlist_text', esc_html__( 'Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) )
 			);
 
 			$wishlist_title_text = $wishlist_text;
@@ -1404,7 +1681,7 @@ class WPMOZO_Wishlist_Lite_Public {
 			wp_send_json(
         		array(
 	        		'success' 				=> true,
-	        		'notification' 			=> $this->notification( wpmozo_wishlist_lite()->get_single_option( 'removed_from_wishlist_notification_text', esc_html__( 'Product removed from the wishlist.', 'wpmozo-wishlist-lite-for-woocommerce' ) ) ),
+	        		'notification' 			=> $this->notification( wpmozo_wishlist()->get_single_option( 'removed_from_wishlist_notification_text', esc_html__( 'Product removed from the wishlist.', 'wpmozo-wishlist-lite-for-woocommerce' ) ) ),
 	        		'wishlist_text' 		=> $wishlist_text,
 	        		'wishlist_title_text' 	=> $wishlist_title_text
 	        	)
@@ -1428,7 +1705,9 @@ class WPMOZO_Wishlist_Lite_Public {
 	public function call_wp_login_on_register( $user_id, $userdata ) {
 		$user = get_user_by( 'id', $user_id );
 		if ( $user ) {
-			do_action( 'wp_login', $user->user_login, $user );
+			// Core's own hook, fired deliberately so the guest-to-user wishlist merge
+			// runs on registration too.
+			do_action( 'wp_login', $user->user_login, $user ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core hook.
 		}
 	}
 
@@ -1450,16 +1729,17 @@ class WPMOZO_Wishlist_Lite_Public {
 		if ( isset( $_COOKIE[ $cookie_name ] ) && ! empty( $_COOKIE[ $cookie_name ] ) ) {
 			$user_id 		= intval( $user->ID );
 			$cookie_id  	= sanitize_text_field( wp_unslash( $_COOKIE[ $cookie_name ] ) );
-			$wishlist_table = wpmozo_wishlist_lite()->get( 'plugins_table', array( 'table' => 'wishlist' ) );
-			$products_table = wpmozo_wishlist_lite()->get( 'plugins_table', array( 'table' => 'products' ) );
+			$wishlist_table = wpmozo_wishlist()->get( 'plugins_table', array( 'table' => 'wishlist' ) );
+			$products_table = wpmozo_wishlist()->get( 'plugins_table', array( 'table' => 'products' ) );
 
 			global $wpdb;
 
 			// getting all the wishlists of current user while he was logged-in or not
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 			$wishlists = $wpdb->get_results(
 				$wpdb->prepare(
-					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					"SELECT * FROM $wishlist_table WHERE `user_id` = %d OR `cookie_id` = %s",
+					"SELECT * FROM %i WHERE `user_id` = %d OR `cookie_id` = %s",
+					$wishlist_table,
 					$user_id,
 					$cookie_id
 				),
@@ -1497,10 +1777,11 @@ class WPMOZO_Wishlist_Lite_Public {
 			}
 
 			// getting all the products of current user while he was logged-in or not
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 			$products = $wpdb->get_results(
 				$wpdb->prepare(
-					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					"SELECT * FROM $products_table WHERE `user_id` = %d OR `cookie_id` = %s",
+					"SELECT * FROM %i WHERE `user_id` = %d OR `cookie_id` = %s",
+					$products_table,
 					$user_id,
 					$cookie_id
 				),
@@ -1529,11 +1810,13 @@ class WPMOZO_Wishlist_Lite_Public {
 				    $duplicate_products_placeholders = implode( ',', array_fill( 0, count( $duplicate_products ), '%d' ) );
 
 				    // deleting duplicate products of non logged-in user
+				    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 				    $wpdb->query(
 				    	// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 				    	$wpdb->prepare(
 					        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-					        "DELETE FROM $products_table WHERE `id` IN ($duplicate_products_placeholders)",
+					        "DELETE FROM %i WHERE `id` IN ($duplicate_products_placeholders)",
+					        $products_table,
 					        ...$duplicate_products
 				    	)
 				    );
@@ -1545,6 +1828,7 @@ class WPMOZO_Wishlist_Lite_Public {
 			    // updating duplicate non logged-in wishlist id with logged-in wishlist id
 			    foreach ( $duplicate_wishlists as $prev_id => $new_id ) {
 
+			        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 			        $wpdb->update(
 			            $products_table,
 			            [ 'wishlist_id' => intval( $prev_id ) ],
@@ -1560,11 +1844,13 @@ class WPMOZO_Wishlist_Lite_Public {
 			    if ( ! empty( $wishlist_ids_to_delete ) ) {
 			        $duplicate_wishlists_placeholders = implode( ',', array_fill( 0, count( $wishlist_ids_to_delete ), '%d' ) );
 
+			        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 			        $wpdb->query( 
 			        	// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 			        	$wpdb->prepare(
 				            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-				            "DELETE FROM $wishlist_table WHERE `id` IN ($duplicate_wishlists_placeholders)",
+				            "DELETE FROM %i WHERE `id` IN ($duplicate_wishlists_placeholders)",
+				            $wishlist_table,
 				            ...$wishlist_ids_to_delete
 				        )
 			        );
@@ -1594,11 +1880,12 @@ class WPMOZO_Wishlist_Lite_Public {
 			if ( isset( $_COOKIE[ $cookie_name ] ) && ! empty( $_COOKIE[ $cookie_name ] ) ) {
 				global $wpdb;
 				$cookie_id 				= sanitize_text_field( wp_unslash( $_COOKIE[ $cookie_name ] ) );
-				$products_table 		= wpmozo_wishlist_lite()->get( 'plugins_table', array( 'table' => 'products' ) );
+				$products_table 		= wpmozo_wishlist()->get( 'plugins_table', array( 'table' => 'products' ) );
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 				$wishlisted_products 	= $wpdb->get_results(
 					$wpdb->prepare(
-						// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-						"SELECT * FROM $products_table WHERE `user_id` = 0 AND `cookie_id` = %s",
+						"SELECT * FROM %i WHERE `user_id` = 0 AND `cookie_id` = %s",
+						$products_table,
 						$cookie_id
 					),
 					OBJECT_K
@@ -1615,7 +1902,7 @@ class WPMOZO_Wishlist_Lite_Public {
 							<div class="wpmozo_wishlist_modal_content">
 								<div class="wpmozo_cookies_products_heading">
 									<?php
-										$heading = wpmozo_wishlist_lite()->get_single_option( 'guest_wishlist_modal_heading', esc_html__( 'There are products which you might have wishlisted when you are not logged in. Would you like to link them to your account?', 'wpmozo-wishlist-lite-for-woocommerce' ) );
+										$heading = wpmozo_wishlist()->get_single_option( 'guest_wishlist_modal_heading', esc_html__( 'There are products which you might have wishlisted when you are not logged in. Would you like to link them to your account?', 'wpmozo-wishlist-lite-for-woocommerce' ) );
 										echo wp_kses_post(
 											apply_filters(
 												'wpmozo_non_logged_in_products_modal_heading',
@@ -1626,10 +1913,11 @@ class WPMOZO_Wishlist_Lite_Public {
 								</div>
 								<div class="wpmozo_cookies_products">
 									<?php
+										// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 										$wishlisted_products = $wpdb->get_results(
 											$wpdb->prepare(
-												// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-												"SELECT * FROM $products_table WHERE `user_id` = 0 AND `cookie_id` = %s",
+												"SELECT * FROM %i WHERE `user_id` = 0 AND `cookie_id` = %s",
+												$products_table,
 												$cookie_id
 											),
 											OBJECT_K
@@ -1663,7 +1951,7 @@ class WPMOZO_Wishlist_Lite_Public {
 									<button class="wpmozo_remove_cookies_products"><?php echo wp_kses_post( apply_filters( 'wpmozo_guest_wishlist_modal_button_remove_text', esc_html__( 'Remove', 'wpmozo-wishlist-lite-for-woocommerce' ) ) ); ?></button>
 								</div>
 							</div>
-							<div class="wpmozo_wishlist_modal_close_icon"><?php echo wp_kses( $close, wpmozo_wishlist_lite()->get('allowed_html_tags') ); ?></div>
+							<div class="wpmozo_wishlist_modal_close_icon"><?php echo wp_kses( $close, wpmozo_wishlist()->get('allowed_html_tags') ); ?></div>
 						</div>
 					</div>
 			<?php
@@ -1698,8 +1986,8 @@ class WPMOZO_Wishlist_Lite_Public {
 	        $action 		= sanitize_text_field( wp_unslash( $_POST['event'] ) );
 	        $user_id 		= intval( get_current_user_id() );
 	        $cookie_id  	= sanitize_text_field( wp_unslash( $_COOKIE[ $this->cookie_name ] ) );
-	        $wishlist_table = wpmozo_wishlist_lite()->get( 'plugins_table', array( 'table' => 'wishlist' ) );
-			$products_table = wpmozo_wishlist_lite()->get( 'plugins_table', array( 'table' => 'products' ) );
+	        $wishlist_table = wpmozo_wishlist()->get( 'plugins_table', array( 'table' => 'wishlist' ) );
+			$products_table = wpmozo_wishlist()->get( 'plugins_table', array( 'table' => 'products' ) );
 
 	        if ( empty( $product_ids ) ) {
 	        	wp_send_json(
@@ -1717,11 +2005,13 @@ class WPMOZO_Wishlist_Lite_Public {
 				case 'link':
 					global $wpdb;
 
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 					$products_rows = $wpdb->get_results(
 						// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 					    $wpdb->prepare(
 					        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					        "SELECT * FROM $products_table WHERE `cookie_id` = %s AND `product_id` IN ($product_ids_placeholder)",
+					        "SELECT * FROM %i WHERE `cookie_id` = %s AND `product_id` IN ($product_ids_placeholder)",
+					        $products_table,
 					        $cookie_id,
 					        ...$product_ids
 					    ),
@@ -1735,11 +2025,13 @@ class WPMOZO_Wishlist_Lite_Public {
 					    if ( ! empty( $product_ids_to_update ) ) {
 					        $placeholders = implode( ',', array_fill( 0, count( $product_ids_to_update ), '%d' ) );
 
+					        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 					        $wpdb->query(
 					        	// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 					        	$wpdb->prepare(
 					        		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					            	"UPDATE $products_table SET `user_id` = %d, `cookie_id` = '' WHERE id IN ($placeholders)",
+					            	"UPDATE %i SET `user_id` = %d, `cookie_id` = '' WHERE id IN ($placeholders)",
+					            	$products_table,
 					            	$user_id,
 					            	...$product_ids_to_update
 					        	)
@@ -1752,8 +2044,8 @@ class WPMOZO_Wishlist_Lite_Public {
 
 					        $placeholders = implode( ',', array_fill( 0, count( $wishlist_ids_to_update ), '%d' ) );
 
-					        $default_wishlist = wpmozo_wishlist_lite()->get( 'default_wishlist', [
-					            'user_id' => wpmozo_wishlist_lite()->get( 'current_user' )
+					        $default_wishlist = wpmozo_wishlist()->get( 'default_wishlist', [
+					            'user_id' => wpmozo_wishlist()->get( 'current_user' )
 					        ] );
 
 					        $unset_default = intval( $default_wishlist ) !== 0;
@@ -1764,11 +2056,13 @@ class WPMOZO_Wishlist_Lite_Public {
 					            $set_clause .= ", `is_default` = '0'";
 					        }
 
+					        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 					        $wpdb->query(
 					        	// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 					        	$wpdb->prepare(
 					        		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-						            "UPDATE $wishlist_table SET $set_clause WHERE id IN ($placeholders)",
+						            "UPDATE %i SET $set_clause WHERE id IN ($placeholders)",
+						            $wishlist_table,
 						            $user_id,
 						            ...$wishlist_ids_to_update
 					        	)
@@ -1778,18 +2072,20 @@ class WPMOZO_Wishlist_Lite_Public {
 
 					$success = true;
 					$message = wp_kses_post(
-						wpmozo_wishlist_lite()->get_single_option( 'guest_product_linked_successfully_message', esc_html__( 'Products linked to your wishlist successfully', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+						wpmozo_wishlist()->get_single_option( 'guest_product_linked_successfully_message', esc_html__( 'Products linked to your wishlist successfully', 'wpmozo-wishlist-lite-for-woocommerce' ) )
 					);
 
 					break;
 
 				case 'remove':
 					// deleting duplicate products of non logged-in user
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 					$wpdb->query(
 						// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 						$wpdb->prepare(
 							// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-							"DELETE FROM $products_table WHERE `cookie_id` = %s AND `product_id` IN ($product_ids_placeholder)",
+							"DELETE FROM %i WHERE `cookie_id` = %s AND `product_id` IN ($product_ids_placeholder)",
+							$products_table,
 							$cookie_id,
 							...$product_ids
 						)
@@ -1797,7 +2093,7 @@ class WPMOZO_Wishlist_Lite_Public {
 
 					$success = true;
 					$message = wp_kses_post(
-						wpmozo_wishlist_lite()->get_single_option( 'guest_product_removed_successfully_message', esc_html__( 'Products removed from your wishlist successfully', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+						wpmozo_wishlist()->get_single_option( 'guest_product_removed_successfully_message', esc_html__( 'Products removed from your wishlist successfully', 'wpmozo-wishlist-lite-for-woocommerce' ) )
 					);
 
 					break;
@@ -1807,10 +2103,11 @@ class WPMOZO_Wishlist_Lite_Public {
 			}
 
 			// getting all the products of current user while he was not logged-in
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin tables, queried directly by design; every value goes through prepare().
 			$products = $wpdb->get_results(
 				$wpdb->prepare(
-					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					"SELECT * FROM $products_table WHERE `cookie_id` = %s",
+					"SELECT * FROM %i WHERE `cookie_id` = %s",
+					$products_table,
 					$cookie_id
 				),
 				OBJECT_K
@@ -1818,8 +2115,11 @@ class WPMOZO_Wishlist_Lite_Public {
 
 			if ( ( is_array( $products ) && empty( $products ) ) || is_null( $products ) ) {
 				update_option( 'wpmozo_transfer_cookies_products', '0' );
+				// Through destroy_cookie() so the path matches the one the cookie was
+				// set with. This runs on admin-ajax, so a setcookie() without a path
+				// expires /wp-admin and leaves the real cookie sitting at /.
+				$this->destroy_cookie();
 				unset( $_COOKIE[ $this->cookie_name ] );
-				setcookie( $this->cookie_name, NULL, -1 );
 				$close = true;
 			}
 		}

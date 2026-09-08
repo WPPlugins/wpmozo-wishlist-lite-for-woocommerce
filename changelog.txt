@@ -1,7 +1,25 @@
 == Changelog ==
 
-2025-08-06 - Version 1.0.1
-* Added compatibility with few themes.
+2026-08-31 - Version 2.0.0
+* ADDED: Price Drop Badge on the wishlist page to highlight products that have dropped in price since being saved, with customizable text, font size, text color, and an enable/disable option.
+* ADDED: Wishlists block for the WordPress block editor with column and gap controls.
+* ADDED: Undo option when removing products from the wishlist, replacing the confirmation prompt.
+* ADDED: Added controls to choose the move to wishlist button position on the cart page and display it as text, an icon, or both.
+* ADDED: Added a configurable "Browse Products" call-to-action for empty wishlists.
+* FIXED: Resolved an issue where clearing a color setting using the Clear button was not saved.
+* FIXED: Resolved an issue where removing a product from one wishlist instance did not update other wishlist instances on the same page until it was refreshed.
+* FIXED: Resolved an issue where a guest's wishlist cookie was not cleared after the wishlist was emptied.
+* FIXED: Resolved an issue where color pickers in the plugin settings lost their transparency slider and Clear button when another theme or plugin registered its own alpha color picker.
+* FIXED: Resolved an issue where an open color picker in the plugin settings required two clicks to close.
+* IMPROVEMENT: Automatic cleanup of guest wishlists once the visitor's cookie has expired, so abandoned rows no longer build up in the database.
+* IMPROVEMENT: Redesigned wishlist cards by grouping the Add to Cart and Remove actions into a dedicated bottom action row.
+* IMPROVEMENT: Moved plugin settings to WooCommerce > Settings > Wishlist instead of a separate top-level menu.
+* IMPROVEMENT: Settings are now saved automatically as changes are made.
+* IMPROVEMENT: Made the "In Stock" and "Out of Stock" labels on the wishlist page translatable.
+* IMPROVEMENT: Rebuilt the plugin core for improved performance and maintainability.
+
+2025-08-05 - Version 1.0.1
+* IMPROVEMENT: Compatibility with Astra, Blocksy, Kadence, Hestia, OceanWP, Woostify themes.
 
 2025-07-11 - Version 1.0.0
 * Initial release of WPMozo Wishlist Lite for WooCommerce.

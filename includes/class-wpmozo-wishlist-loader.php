@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die;
 }
 
-class WPMOZO_Wishlist_Lite_Loader {
+class WPMOZO_Wishlist_Loader {
 
 	/**
 	 * The array of actions registered with WordPress.
@@ -141,7 +141,7 @@ class WPMOZO_Wishlist_Lite_Loader {
 		foreach ( $this->actions as $hook ) {
 			add_action( $hook['hook'], array( $hook['component'], $hook['callback'] ), $hook['priority'], $hook['accepted_args'] );
 		}
-		
+
 		foreach ( $this->shortcodes as $shortcode ) {
 			add_shortcode( $shortcode['hook'], array( $shortcode['component'], $shortcode['callback'] ) );
 		}

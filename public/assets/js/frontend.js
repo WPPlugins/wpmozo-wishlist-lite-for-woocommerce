@@ -56,6 +56,7 @@
 	                            $wrapper.fadeTo( '100', 1 );
 	                            if ( response.success ) {
 	                                $wrapper.find('.wpmozo_wishlisted_products_wrapper').html(response.products);
+	                                rehidePendingRemoval();
 
 	                                let topHeaderHeight     = 0,
 	                                    mainHeaderHeight    = 0,
@@ -233,6 +234,17 @@
 						$total_products = parseInt( $this.closest('.wpmozo_wishlist_modal').find('.wpmozo_cookies_product').length );
 
 					if ( $selected === $total_products ) {
+						$('body').append( response['notification'] );
+						$('body').find('.wpmozo_wishlist_notification').fadeIn('fast', function(){
+							let $notification = $(this);
+							setTimeout( function(){
+								$notification.removeClass('wpmozo_wishlist_slideLeft');
+								$notification.addClass('wpmozo_wishlist_slideRight');
+								setTimeout( function(){
+									$notification.remove();
+								}, 500);
+							}, 2000);
+						});
 						$this.closest('.wpmozo_wishlist_modal').find('.wpmozo_wishlist_modal_close_icon').trigger('click');
 					} else {
 						$this.closest('.wpmozo_wishlist_modal_content').find('.wpmozo_cookies_products .wpmozo_cookie_product_checkbox:checked').each(function(){
@@ -241,6 +253,17 @@
 								setTimeout(function(){
 									$product.remove();
 								}, 500);
+							});
+							$('body').append( response['notification'] );
+							$('body').find('.wpmozo_wishlist_notification').fadeIn('fast', function(){
+								let $notification = $(this);
+								setTimeout( function(){
+									$notification.removeClass('wpmozo_wishlist_slideLeft');
+									$notification.addClass('wpmozo_wishlist_slideRight');
+									setTimeout( function(){
+										$notification.remove();
+									}, 500);
+								}, 2000);
 							});
 						});
 					}
@@ -251,28 +274,57 @@
 			});
 		});
 
-		$('body').on('click', '.wpmozo_remove_wishlisted_product', function(e){
-			e.preventDefault();
-			let $this 		= $(this),
-				$product 	= $this.closest('.wpmozo_wishlisted_product'),
-				$productId 	= parseInt( $product.data('product_id') );
+		// One pending batch of soft-removed cards rather than one timer per card.
+		// Committing a removal redraws the lists from the database, so a card still
+		// sitting in its own undo window came straight back.
+		let pendingRemoval = null;
 
-			if ( '' === $productId ) {
-				return false;
-			}	
+		// Every card on the page for these products. A page can carry more than one
+		// wishlist block, and the same product shows up in each of them.
+		function cardsFor( ids ) {
+			return $( $.map( ids, function( id ){
+				return '.wpmozo_wishlisted_product[data-product_id="' + id + '"]';
+			}).join(',') );
+		}
 
-			if ( confirm( 'Are you sure you want to remove the selected products from the wishlist?' ) ) {		
-				$.ajax({
-					type: "POST",
-					url: wpmozo_wishlist_lite_frontend.ajaxurl,
-					data: {
-						action: 'wpmozo_remove_wishlisted_products',
-						nonce: wpmozo_wishlist_lite_frontend.ajax_nonce,
-						product_ids: [ $productId ]
-					},
-					success: function (response) {
-						if ( response.success ) {
-							if ( $this.closest('.wpmozo_wishlists').find('.wpmozo_wishlisted_products_pagination_wrapper').length > 0 ) {
+		// Detach the bar and its timer, handing the batch to the caller to finish.
+		function takePendingRemoval() {
+			let batch = pendingRemoval;
+
+			if ( batch ) {
+				clearTimeout( batch.timer );
+				batch.$bar.remove();
+				pendingRemoval = null;
+			}
+
+			return batch;
+		}
+
+		function restorePendingRemoval( batch ) {
+			cardsFor( batch.ids ).removeClass('wpmozo_pending_removal').show();
+		}
+
+		// Redrawing a list brings back the cards whose undo window is still open.
+		function rehidePendingRemoval() {
+			if ( pendingRemoval ) {
+				cardsFor( pendingRemoval.ids ).addClass('wpmozo_pending_removal').hide();
+			}
+		}
+
+		function removalUndoText( count ) {
+			let i18n = ( wpmozo_wishlist_lite_frontend.i18n || {} );
+
+			if ( count > 1 ) {
+				return ( i18n.removed_multiple || '%d items removed from wishlist.' ).replace( '%d', count );
+			}
+
+			return i18n.removed || 'Item removed from wishlist.';
+		}
+
+		// Pull a paginated list back from the server so its page count and contents
+		// catch up with what was just deleted.
+		function refreshWishlistedProducts( $list, scrollIntoView ) {
+							if ( $list.find('.wpmozo_wishlisted_products_pagination_wrapper').length > 0 ) {
 		        		    	let fields = {
 		        		    		'action': 'wpmozo_get_wishlisted_products_total_pages', 
 		        	                'nonce': wpmozo_wishlist_lite_frontend.ajax_nonce
@@ -282,7 +334,7 @@
 		        	                url: wpmozo_wishlist_lite_frontend.ajaxurl,
 		        	                data: fields,
 		        	                success: function(response) {
-	        	                		let $pagination_wrapper = $this.closest('.wpmozo_wishlists').find('.wpmozo_wishlisted_products_pagination_wrapper'),
+	        	                		let $pagination_wrapper = $list.find('.wpmozo_wishlisted_products_pagination_wrapper'),
 	    						            $wrapper   			= $pagination_wrapper.closest('.wpmozo_wishlists'),
 	    						            $pagination         = $pagination_wrapper.find('ul'),
 											totalPages 			= response.total_pages,
@@ -303,6 +355,7 @@
 								                        success: function(response) {
 								                            if ( response.success ) {
 								                                $wrapper.find('.wpmozo_wishlisted_products_wrapper').html(response.products);
+								                                rehidePendingRemoval();
 
 								                                let topHeaderHeight     = 0,
 								                                    mainHeaderHeight    = 0,
@@ -320,10 +373,14 @@
 								                                    tbHeaderHeight = parseFloat( $('.et-l--header').innerHeight() );
 								                                }
 
-								                                let headerHeight = topHeaderHeight + mainHeaderHeight + tbHeaderHeight + 50;
-								                                $('html, body').animate({
-								                                    scrollTop: ( $wrapper.offset().top - headerHeight )
-								                                });
+								                                // Only the list the customer acted on scrolls; the others are being
+								                                // refreshed behind their back and must not yank the page around.
+								                                if ( scrollIntoView ) {
+									                                let headerHeight = topHeaderHeight + mainHeaderHeight + tbHeaderHeight + 50;
+									                                $('html, body').animate({
+									                                    scrollTop: ( $wrapper.offset().top - headerHeight )
+									                                });
+								                                }
 								                            }
 								                        }
 								                    });
@@ -334,18 +391,152 @@
 						            	$pagination.WPMozoWishlistPagination( $options );
 	        	                	}
 	        	            	});
-	                    	} else {
-	                    		$product.fadeOut('fast', function(){
-									$(this).remove();
-								});
-	                    	}
-	                    }
-					},
-					error: function () {
-						alert('Oops!! Something went wrong!! Try later!');
-					}
-				});
 			}
+		}
+
+		function commitRemoval( batch ) {
+			$.ajax({
+				type: "POST",
+				url: wpmozo_wishlist_lite_frontend.ajaxurl,
+				data: {
+					action: 'wpmozo_remove_wishlisted_products',
+					nonce: wpmozo_wishlist_lite_frontend.ajax_nonce,
+					product_ids: batch.ids
+				},
+				success: function (response) {
+					if ( response.success ) {
+						cardsFor( batch.ids ).remove();
+						$('body').find('.wpmozo_wishlists').each( function(){
+							refreshWishlistedProducts( $(this), this === batch.origin );
+						});
+					} else {
+						restorePendingRemoval( batch );
+					}
+				},
+				error: function () {
+					// deletion failed — put the cards back
+					restorePendingRemoval( batch );
+					alert('Oops!! Something went wrong!! Try later!');
+				}
+			});
+		}
+
+		// Leaving the page inside the undo window used to lose the removal outright:
+		// the timer died with the page and nothing ever reached the server. A beacon
+		// still goes out while the page is unloading, so send what is pending.
+		//
+		// The beacon arrives, but on a reload it arrives too late to matter: pagehide
+		// runs after the browser has already asked for the next page, so that page is
+		// rendered from a table the product is still in and the card comes back for one
+		// load. Hence the ids are also carried across and settled on the way in.
+		const REMOVAL_STASH = 'wpmozo_pending_removal';
+
+		function flushRemovalOnUnload() {
+			if ( ! pendingRemoval ) {
+				return;
+			}
+
+			let batch	= takePendingRemoval(),
+				payload	= new URLSearchParams();
+
+			try {
+				sessionStorage.setItem( REMOVAL_STASH, JSON.stringify( batch.ids ) );
+			} catch ( e ) {
+				// Private mode or a full quota; the beacon below is still worth a try.
+			}
+
+			if ( ! navigator.sendBeacon ) {
+				return;
+			}
+
+			payload.append( 'action', 'wpmozo_remove_wishlisted_products' );
+			payload.append( 'nonce', wpmozo_wishlist_lite_frontend.ajax_nonce );
+			$.each( batch.ids, function( index, id ){
+				payload.append( 'product_ids[]', id );
+			});
+
+			navigator.sendBeacon( wpmozo_wishlist_lite_frontend.ajaxurl, payload );
+		}
+
+		// Hide what left with the last page straight away, then re-send it. The
+		// handler reports success whether or not the beacon got there first, so
+		// re-sending settles both outcomes without waiting for another reload, and
+		// the redraw afterwards puts the card back if the delete really did fail.
+		function settleStashedRemoval() {
+			let stashed;
+
+			try {
+				stashed = JSON.parse( sessionStorage.getItem( REMOVAL_STASH ) || '[]' );
+				sessionStorage.removeItem( REMOVAL_STASH );
+			} catch ( e ) {
+				return;
+			}
+
+			if ( ! Array.isArray( stashed ) || ! stashed.length ) {
+				return;
+			}
+
+			cardsFor( stashed ).hide();
+
+			$.ajax({
+				type: 'POST',
+				url: wpmozo_wishlist_lite_frontend.ajaxurl,
+				data: {
+					action: 'wpmozo_remove_wishlisted_products',
+					nonce: wpmozo_wishlist_lite_frontend.ajax_nonce,
+					product_ids: stashed
+				},
+				complete: function () {
+					$('body').find('.wpmozo_wishlists').each( function(){
+						refreshWishlistedProducts( $(this), false );
+					});
+				}
+			});
+		}
+
+		$(window).on( 'pagehide', flushRemovalOnUnload );
+
+		settleStashedRemoval();
+
+		$('body').on('click', '.wpmozo_remove_wishlisted_product', function(e){
+			e.preventDefault();
+			let $product 	= $(this).closest('.wpmozo_wishlisted_product'),
+				$productId 	= parseInt( $product.data('product_id') );
+
+			if ( ! $productId || $product.hasClass('wpmozo_pending_removal') ) {
+				return false;
+			}
+
+			// Soft-remove with an undo window: hide the card now and only delete it
+			// server-side once the window closes, so an accidental click is recoverable.
+			cardsFor( [ $productId ] ).addClass('wpmozo_pending_removal').hide();
+
+			if ( ! pendingRemoval ) {
+				let i18n = ( wpmozo_wishlist_lite_frontend.i18n || {} ),
+					$undo = $(
+						'<div class="wpmozo_wishlist_undo_bar" role="status">' +
+							'<span class="wpmozo_wishlist_undo_text"></span> ' +
+							'<button type="button" class="wpmozo_wishlist_undo_button"></button>' +
+						'</div>'
+					);
+
+				$undo.find('.wpmozo_wishlist_undo_button').text( i18n.undo || 'Undo' ).on('click', function(){
+					restorePendingRemoval( takePendingRemoval() );
+				});
+				$('body').append( $undo );
+
+				// origin only decides which list may scroll when the redraw lands.
+				pendingRemoval = { ids: [], $bar: $undo, timer: null, origin: $product.closest('.wpmozo_wishlists').get(0) };
+			}
+
+			pendingRemoval.ids.push( $productId );
+			pendingRemoval.$bar.find('.wpmozo_wishlist_undo_text').text( removalUndoText( pendingRemoval.ids.length ) );
+
+			// Each further removal extends the window so the whole burst commits once.
+			clearTimeout( pendingRemoval.timer );
+			pendingRemoval.timer = setTimeout( function(){
+				commitRemoval( takePendingRemoval() );
+			}, 6000 );
 		});
 
 		$('body').on( 'click', '.wpmozo_wishlist_modal_close_icon', function(e) {

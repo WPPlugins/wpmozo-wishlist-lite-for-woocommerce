@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die;
 }
 
-class WPMOZO_Wishlist_Lite_Activator {
+class WPMOZO_Wishlist_Activator {
 
 	/**
      * Runs when plugin is activated
@@ -22,7 +22,7 @@ class WPMOZO_Wishlist_Lite_Activator {
      * @return void
      */
 	public static function activate() {
-        add_option( 'wpmozo_wishlist_lite_activated', 'yes' );
+        add_option( 'wpmozo_wishlist_activated', 'yes' );
 	}
 
 }

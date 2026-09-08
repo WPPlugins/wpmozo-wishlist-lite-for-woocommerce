@@ -1,0 +1,18 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "wpmozo/wishlists",
+	"version": "2.0.0",
+	"title": "Wishlists",
+	"category": "woocommerce",
+	"icon": "heart",
+	"description": "Shows the customer's wishlist and the products saved in it.",
+	"keywords": [ "wishlist", "woocommerce", "favourites" ],
+	"textdomain": "wpmozo-wishlist-lite-for-woocommerce",
+	"supports": {
+		"html": false,
+		"multiple": false,
+		"align": [ "wide", "full" ]
+	},
+	"editorScript": "file:./index.min.js"
+}

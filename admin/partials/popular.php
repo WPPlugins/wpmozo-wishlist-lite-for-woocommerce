@@ -1,4 +1,10 @@
 <?php if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly ?>
+<?php
+// Included from inside WPMOZO_Wishlist_Admin::render_popular_section(), so the
+// variables below are method-scoped rather than globals. The sniff reads this
+// file standalone and cannot see that.
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+?>
 <div class="wpmozo_panel_filters">
 	<div class="wpmozo_panel_searchbox">
 		<input type="text" id="wpmozo_panel_popular_product_search" name="product_search" class="wpmozo_panel_popular_products_filter" placeholder="<?php esc_html_e( 'Search...', 'wpmozo-wishlist-lite-for-woocommerce' ); ?>" />
@@ -29,8 +35,8 @@
 
 <?php
 $limit 				= 15;
-$popular_products 	= wpmozo_wishlist_lite()->get( 'popular_products', array( 'limit' => $limit ) );
-$total_products		= wpmozo_wishlist_lite()->get( 'products_count' );
+$popular_products 	= wpmozo_wishlist()->get( 'popular_products', array( 'limit' => $limit ) );
+$total_products		= wpmozo_wishlist()->get( 'products_count' );
 $total_pages 		= $total_products > 1 ? intval( ceil( $total_products / $limit ) ) : 1;
 
 if ( $popular_products && ! is_null( $popular_products ) ) {
@@ -68,13 +74,18 @@ if ( $popular_products && ! is_null( $popular_products ) ) {
 				<span class="wpmozo_panel_product_stock_status">
 					<?php
 					$wpmozo_product = wc_get_product( $popular_product['product_id'] );
-					echo wpmozo_wishlist_lite()->is_product_in_stock( $wpmozo_product ) ? '<span class="wpmozo_panel_product_in_stock">In stock</span>' : '<span class="wpmozo_panel_product_out_of_stock">Out of stock</span>';
+					echo wpmozo_wishlist()->is_product_in_stock( $wpmozo_product ) ? '<span class="wpmozo_panel_product_in_stock">In stock</span>' : '<span class="wpmozo_panel_product_out_of_stock">Out of stock</span>';
 					?>
 				</span>
 				<span class="wpmozo_panel_product_wishlist_count"><?php echo intval( $popular_product['wishlist_count'] ); ?></span>
 				<span class="wpmozo_panel_popular_product_actions">
 					<a href="<?php echo esc_url( get_edit_post_link( $popular_product['product_id'] ) ); ?>" class="wpmozo_panel_edit_product" target="_blank" title="Edit Product"><span class="dashicons dashicons-edit"></span></a>
 					<a href="<?php echo esc_url( get_permalink( $popular_product['product_id'] ) ); ?>" class="wpmozo_panel_view_product" target="_blank"><span class="dashicons dashicons-visibility" title="View Product"></span></a>
+					<?php
+						// Per-row seam: Pro hangs its "view users" drill-down here so the
+						// button shows on this first render too, not only after an AJAX filter.
+						do_action( 'wpmozo_wishlist_popular_product_actions', $popular_product );
+					?>
 				</span>
 			</div>
 			<?php

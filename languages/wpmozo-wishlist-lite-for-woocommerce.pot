@@ -1,0 +1,726 @@
+# Copyright (C) 2026 Elicus
+# This file is distributed under the GPL-2.0+.
+msgid ""
+msgstr ""
+"Project-Id-Version: WPMozo Wishlist Lite for WooCommerce 2.0.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wpmozo-wishlist-lite-for-woocommerce\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-08-27T05:32:00+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: wpmozo-wishlist-lite-for-woocommerce\n"
+
+#. Plugin Name of the plugin
+#: wpmozo-wishlist-lite-for-woocommerce.php
+msgid "WPMozo Wishlist Lite for WooCommerce"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: wpmozo-wishlist-lite-for-woocommerce.php
+msgid "https://wpmozo.com/product/wpmozo-wishlist-lite-for-woocommerce/"
+msgstr ""
+
+#. Description of the plugin
+#: wpmozo-wishlist-lite-for-woocommerce.php
+msgid "A WooCommerce wishlist plugin that allows customers to save their favorite products for future purchases, enhancing user experience."
+msgstr ""
+
+#. Author of the plugin
+#: wpmozo-wishlist-lite-for-woocommerce.php
+msgid "Elicus"
+msgstr ""
+
+#. Author URI of the plugin
+#: wpmozo-wishlist-lite-for-woocommerce.php
+msgid "https://elicus.com/"
+msgstr ""
+
+#: admin/class-wpmozo-wishlist-admin.php:92
+msgid "WPMozo Wishlist"
+msgstr ""
+
+#: admin/class-wpmozo-wishlist-admin.php:288
+#: admin/class-wpmozo-wishlist-admin.php:289
+#: admin/class-wpmozo-wishlist-admin.php:327
+msgid "Wishlist Insights"
+msgstr ""
+
+#: admin/class-wpmozo-wishlist-admin.php:316
+msgid "Popular Products"
+msgstr ""
+
+#: admin/class-wpmozo-wishlist-admin.php:412
+#: admin/class-wpmozo-wishlist-admin.php:424
+#: admin/class-wpmozo-wishlist-admin.php:445
+msgid "Settings"
+msgstr ""
+
+#: admin/class-wpmozo-wishlist-admin.php:425
+msgid "Documentation"
+msgstr ""
+
+#: admin/class-wpmozo-wishlist-admin.php:446
+msgid "Styles"
+msgstr ""
+
+#: admin/class-wpmozo-wishlist-wc-settings-tab.php:32
+#: admin/partials/settings/setting-options.php:243
+#: public/class-wpmozo-wishlist-public.php:861
+#: public/class-wpmozo-wishlist-public.php:1668
+msgid "Wishlist"
+msgstr ""
+
+#: admin/partials/popular.php:10
+msgid "Search..."
+msgstr ""
+
+#: admin/partials/popular.php:13
+msgid "Sort By"
+msgstr ""
+
+#: admin/partials/popular.php:16
+msgid "Wishlist Count Desc"
+msgstr ""
+
+#: admin/partials/popular.php:17
+msgid "Wishlist Count Asc"
+msgstr ""
+
+#: admin/partials/popular.php:22
+msgid "Show"
+msgstr ""
+
+#: admin/partials/popular.php:32
+msgid "results per page"
+msgstr ""
+
+#: admin/partials/popular.php:46
+msgid "Image"
+msgstr ""
+
+#: admin/partials/popular.php:47
+msgid "Name"
+msgstr ""
+
+#: admin/partials/popular.php:48
+msgid "Stock status"
+msgstr ""
+
+#: admin/partials/popular.php:49
+msgid "Wishlist count"
+msgstr ""
+
+#: admin/partials/popular.php:101
+msgid "Currently there are no products in wishlists"
+msgstr ""
+
+#: admin/partials/settings/class-wpmozo-wishlist-settings.php:236
+msgid "Please define a field type."
+msgstr ""
+
+#: admin/partials/settings/class-wpmozo-wishlist-settings.php:399
+msgid "Copy Shortcode"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:8
+msgid "Shop page"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:14
+msgid "Custom URL"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:20
+msgid "Wishlist Shortcode"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:24
+msgid "Copy this shortcode and paste it on the desired page to display wishlists."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:30
+msgid "Remove from Wishlist on second click"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:33
+msgid "Define whether to remove the product from wishlist if add to wishlist button is clicked again."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:39
+msgid "Enable Wishlist for logged in users only"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:42
+msgid "Define whether to enable wishlist feature while logged in or not."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:48
+msgid "Add to Wishlist Single"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:54
+#: admin/partials/settings/setting-options.php:99
+#: admin/partials/settings/setting-options.php:162
+msgid "Position"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:58
+#: admin/partials/settings/setting-options.php:104
+msgid "Before Add to Cart"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:59
+#: admin/partials/settings/setting-options.php:105
+msgid "After Add to Cart"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:60
+#: admin/partials/settings/setting-options.php:106
+msgid "Use Shortcode"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:62
+msgid "Select where you want to display add to wishlist button on product page."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:66
+#: admin/partials/settings/setting-options.php:126
+msgid "Add to Wishlist Shortcode"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:73
+msgid "Copy the shortcode above and paste it where you want the 'Add to Wishlist' button to appear in the product page."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:77
+#: admin/partials/settings/setting-options.php:137
+#: admin/partials/settings/setting-options.php:176
+msgid "Type"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:81
+#: admin/partials/settings/setting-options.php:144
+#: admin/partials/settings/setting-options.php:183
+msgid "Text"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:82
+#: admin/partials/settings/setting-options.php:145
+#: admin/partials/settings/setting-options.php:184
+msgid "Icon"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:83
+#: admin/partials/settings/setting-options.php:146
+#: admin/partials/settings/setting-options.php:185
+msgid "Text & Icon"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:85
+#: admin/partials/settings/setting-options.php:148
+msgid "Select what you want to display for add to wishlist."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:93
+msgid "Add to Wishlist Loop"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:103
+msgid "On Product Image"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:108
+msgid "Select where you want to display add to wishlist button in products loop."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:112
+msgid "Position on Image"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:116
+msgid "Top Left"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:117
+msgid "Top Right"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:122
+msgid "Select where you want to display add to wishlist on image."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:133
+msgid "Copy the shortcode above and paste it where you want the 'Add to Wishlist' button to appear in the product loop."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:156
+msgid "Move to Wishlist Cart"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:166
+msgid "Beside Remove Icon"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:167
+msgid "Under Product Name"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:170
+msgid "Don't Show"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:172
+msgid "Select where you want to display the move to wishlist button on the cart page."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:187
+msgid "Select what you want to display for move to wishlist on the cart page."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:195
+msgid "Enable Price Drop Badge"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:198
+msgid "Show a badge under the price on the wishlist page for products whose price has dropped since they were saved."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:203
+msgid "Price Drop Badge Text"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:205
+#: public/class-wpmozo-wishlist-public.php:260
+msgid "Price drop by"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:208
+msgid "Wording shown before the amount, e.g. \"Price drop by\"."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:214
+msgid "Browse Products Link"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:218
+msgid "Where the 'Browse products' link takes the customer when their wishlist is empty."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:223
+msgid "Browse Products URL"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:229
+msgid "Full URL to link to, e.g. a product category archive. Falls back to the shop page if left blank."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:235
+msgid "Wishlist Texts"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:241
+msgid "Add to Wishlist text"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:244
+msgid "Define the 'Add to Wishlist' text."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:248
+msgid "Move to Wishlist text"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:250
+#: public/class-wpmozo-wishlist-public.php:905
+msgid "Move to Wishlist"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:251
+msgid "Define the 'Move to Wishlist' text on cart page."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:255
+msgid "Added to Wishlist text"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:257
+#: public/class-wpmozo-wishlist-public.php:927
+#: public/class-wpmozo-wishlist-public.php:1193
+#: public/class-wpmozo-wishlist-public.php:1227
+msgid "Wishlisted"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:258
+msgid "Define the 'Added to Wishlist' text."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:262
+msgid "Remove from Wishlist text"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:264
+#: public/class-wpmozo-wishlist-public.php:934
+#: public/class-wpmozo-wishlist-public.php:1214
+#: public/class-wpmozo-wishlist-public.php:1249
+msgid "Remove from Wishlist"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:267
+msgid "Define the 'Remove from Wishlist' text used for title attribute."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:271
+msgid "Already in Wishlist Notification text"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:273
+#: public/class-wpmozo-wishlist-public.php:1242
+msgid "Already in Wishlist"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:274
+msgid "Define the 'Already in Wishlist' text."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:278
+msgid "Added to Wishlist Notification text"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:280
+msgid "Item Wishlisted"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:281
+msgid "Define the 'Added to Wishlist' notification text."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:285
+msgid "Removed from Wishlist Notification text"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:287
+msgid "Product removed from the wishlist"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:288
+msgid "Define the 'Removed from Wishlist' notification text."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:296
+msgid "Guest Wishlist Modal Popup Texts"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:305
+msgid "Modal Popup heading"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:307
+#: public/class-wpmozo-wishlist-public.php:1905
+msgid "There are products which you might have wishlisted when you are not logged in. Would you like to link them to your account?"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:314
+msgid "Define the heading text for wishlist modal which appears when a guest user logged in after wishlisting the products."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:318
+msgid "Successfully linked message"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:320
+#: public/class-wpmozo-wishlist-public.php:2075
+msgid "Products linked to your wishlist successfully"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:324
+msgid "Define the custom message for the wishlist modal that appears when a guest user logs in and linked the products to their wishlist."
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:328
+msgid "Successfully removed message"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:330
+#: public/class-wpmozo-wishlist-public.php:2096
+msgid "Products removed from your wishlist successfully"
+msgstr ""
+
+#: admin/partials/settings/setting-options.php:334
+msgid "Define the custom message for the wishlist modal that appears when a guest user logs in and remove the products from guest wishlist."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:9
+msgid "Add to Wishlist"
+msgstr ""
+
+#: admin/partials/settings/style-options.php:15
+#: admin/partials/settings/style-options.php:73
+#: admin/partials/settings/style-options.php:157
+msgid "Background Color"
+msgstr ""
+
+#: admin/partials/settings/style-options.php:21
+msgid "Define the background color for 'Add to Wishlist' button."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:25
+#: admin/partials/settings/style-options.php:83
+msgid "Border Color"
+msgstr ""
+
+#: admin/partials/settings/style-options.php:28
+msgid "Define the border color for 'Add to Wishlist' button."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:32
+#: admin/partials/settings/style-options.php:90
+#: admin/partials/settings/style-options.php:140
+#: admin/partials/settings/style-options.php:167
+msgid "Text Color"
+msgstr ""
+
+#: admin/partials/settings/style-options.php:35
+msgid "Define the text color for 'Add to Wishlist' button."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:39
+#: admin/partials/settings/style-options.php:97
+msgid "Hover Background Color"
+msgstr ""
+
+#: admin/partials/settings/style-options.php:45
+msgid "Define the hover background color for 'Add to Wishlist' button."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:49
+#: admin/partials/settings/style-options.php:107
+msgid "Hover Border Color"
+msgstr ""
+
+#: admin/partials/settings/style-options.php:52
+msgid "Define the hover border color for 'Add to Wishlist' button."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:56
+#: admin/partials/settings/style-options.php:114
+msgid "Hover Text Color"
+msgstr ""
+
+#: admin/partials/settings/style-options.php:59
+msgid "Define the hover text color for 'Add to Wishlist' button."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:67
+msgid "Added to Wishlist"
+msgstr ""
+
+#: admin/partials/settings/style-options.php:79
+msgid "Define the background color for 'Added to Wishlist' button."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:86
+msgid "Define the border color for 'Added to Wishlist' button."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:93
+msgid "Define the text color for 'Added to Wishlist' button."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:103
+msgid "Define the hover background color for 'Added to Wishlist' button."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:110
+msgid "Define the hover border color for 'Added to Wishlist' button."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:117
+msgid "Define the hover text color for 'Added to Wishlist' button."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:125
+msgid "Price Drop Badge"
+msgstr ""
+
+#: admin/partials/settings/style-options.php:133
+msgid "Font Size"
+msgstr ""
+
+#: admin/partials/settings/style-options.php:136
+msgid "Size of the badge text."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:143
+msgid "Color of the price drop text and amount. Leave blank for the default."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:151
+msgid "Wishlist Notification"
+msgstr ""
+
+#: admin/partials/settings/style-options.php:163
+msgid "Define the background color for wishlist notification."
+msgstr ""
+
+#: admin/partials/settings/style-options.php:170
+msgid "Define the text color for wishlist notification."
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:89
+msgid "Item removed from wishlist."
+msgstr ""
+
+#. translators: %d: number of products removed.
+#: public/class-wpmozo-wishlist-public.php:89
+#, php-format
+msgid "%d items removed from wishlist."
+msgstr ""
+
+#. translators: %d: number of products removed.
+#: public/class-wpmozo-wishlist-public.php:89
+msgid "Undo"
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:133
+msgid "In stock"
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:134
+msgid "Out of stock"
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:143
+msgid "Remove from wishlist"
+msgstr ""
+
+#. translators: %s: Add to Wishlist Custom Text
+#. translators: %s: Move to Wishlist Custom Text
+#. translators: %s: Wishlisted Custom Text
+#. translators: %s: Notification message
+#: public/class-wpmozo-wishlist-public.php:860
+#: public/class-wpmozo-wishlist-public.php:904
+#: public/class-wpmozo-wishlist-public.php:926
+#: public/class-wpmozo-wishlist-public.php:1192
+#: public/class-wpmozo-wishlist-public.php:1226
+#: public/class-wpmozo-wishlist-public.php:1284
+#: public/class-wpmozo-wishlist-public.php:1667
+#, php-format
+msgid "%s"
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:1123
+#: public/class-wpmozo-wishlist-public.php:1605
+msgid "Invalid request."
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:1132
+msgid "Login required"
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:1143
+msgid "Invalid Product"
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:1169
+msgid "Invalid User"
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:1175
+msgid "My Wishlist"
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:1560
+msgid "There are no products in the wishlist."
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:1618
+#: public/class-wpmozo-wishlist-public.php:1996
+msgid "Invalid Product."
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:1684
+msgid "Product removed from the wishlist."
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:1693
+msgid "Product could not be removed from the wishlist."
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:1950
+msgid "Link"
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:1951
+msgid "Remove"
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:1974
+msgid "Nonce verification failed."
+msgstr ""
+
+#: public/class-wpmozo-wishlist-public.php:1981
+msgid "Invalid User."
+msgstr ""
+
+#: public/partials/class-wpmozo-wishlist-shortcodes.php:112
+msgid "Your wishlist is empty."
+msgstr ""
+
+#: public/partials/class-wpmozo-wishlist-shortcodes.php:114
+msgid "Browse products"
+msgstr ""
+
+#: blocks/wishlist-products/index.js:65
+msgid "Products"
+msgstr ""
+
+#: blocks/wishlist-products/index.js:66
+msgid "Saved products appear here on the published page. How they look is set on this block."
+msgstr ""
+
+#: blocks/wishlists/index.js:73
+msgid "Wishlists"
+msgstr ""
+
+#: blocks/wishlists/index.js:74
+msgid "The visitor's wishlist appears here on the published page."
+msgstr ""
+
+#: blocks/wishlist-products/block.json
+msgctxt "block title"
+msgid "Wishlist products"
+msgstr ""
+
+#: blocks/wishlist-products/block.json
+msgctxt "block description"
+msgid "The saved products inside a wishlist. Its own block so WordPress owns the grid."
+msgstr ""
+
+#: blocks/wishlists/block.json
+msgctxt "block title"
+msgid "Wishlists"
+msgstr ""
+
+#: blocks/wishlists/block.json
+msgctxt "block description"
+msgid "Shows the customer's wishlist and the products saved in it."
+msgstr ""
+
+#: blocks/wishlists/block.json
+msgctxt "block keyword"
+msgid "wishlist"
+msgstr ""
+
+#: blocks/wishlists/block.json
+msgctxt "block keyword"
+msgid "woocommerce"
+msgstr ""
+
+#: blocks/wishlists/block.json
+msgctxt "block keyword"
+msgid "favourites"
+msgstr ""
