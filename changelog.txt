@@ -1,5 +1,15 @@
 == Changelog ==
 
+2026-10-27 - Version 2.0.1
+* IMPROVEMENT: Organized the plugin settings into General, Buttons, Texts, and Styles sub-tabs under WooCommerce > Settings > Wishlist, in line with WooCommerce's native settings.
+* IMPROVEMENT: Settings are now saved using the native WooCommerce Save changes button, matching the rest of the WooCommerce settings screens.
+* IMPROVEMENT: Removed the custom header and background from the settings screen to match the native WooCommerce design.
+* IMPROVEMENT: The settings now use WooCommerce's own fields, with checkboxes in place of toggle switches, a number and unit in place of the font size slider, and WordPress's color picker, and drop the plugin's custom styling.
+* IMPROVEMENT: Rebuilt WooCommerce > Wishlist Insights with native WordPress list tables: search, sortable columns, pagination, and a rows-per-page Screen Option.
+* FIXED: Resolved an issue where settings text containing an apostrophe was saved with a backslash.
+* FIXED: Resolved an issue where the "Product removed from the wishlist" notification ended with a full stop that the settings screen didn't show.
+* FIXED: An unchanged setting now always uses the default shown on the settings screen, read from one place instead of repeated through the code.
+
 2026-08-31 - Version 2.0.0
 * ADDED: Price Drop Badge on the wishlist page to highlight products that have dropped in price since being saved, with customizable text, font size, text color, and an enable/disable option.
 * ADDED: Wishlists block for the WordPress block editor with column and gap controls.

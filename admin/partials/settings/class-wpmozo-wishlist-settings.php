@@ -24,14 +24,21 @@ class WPMOZO_Wishlist_Settings {
 	 */
 	protected $plugin_option;
 
-    /**
-     * Allowed HTML tags.
-     *
-     * @since    1.0.0
-     * @access   protected
-     * @var      array    $allowed_html_tags    The allowed HTML tags.
-     */
-    public $allowed_html_tags;
+	/**
+	 * The core sub-tabs of the WooCommerce settings tab and the field file each
+	 * one draws from. General, Buttons and Texts share setting-options.php, split
+	 * by the 'section' key on its top-level fields.
+	 *
+	 * @since    2.0.1
+	 * @access   private
+	 * @var      array
+	 */
+	private $section_files = array(
+		'general' => 'setting-options.php',
+		'buttons' => 'setting-options.php',
+		'texts'   => 'setting-options.php',
+		'styles'  => 'style-options.php',
+	);
 
 	/**
 	 * Initialize the class and set its properties.
@@ -41,702 +48,457 @@ class WPMOZO_Wishlist_Settings {
 	 */
 	public function __construct( $plugin_option ) {
 		$this->plugin_option = $plugin_option;
-        $this->allowed_html_tags = array(
-            'div' => array(
-                'class' => true,
-                'id' =>  true,
-                'data-*' => true,
-            ),
-            'p' => array(
-                'class' => true,
-                'id' =>  true,
-                'data-*' => true,
-            ),
-            'span' => array(
-                'class' => true,
-                'id' =>  true,
-                'data-*' => true,
-                'title' => true,
-            ),
-            'a' => array(
-                'class' => true,
-                'id' =>  true,
-                'href' => true,
-                'name' => true,
-                'title' => true,
-                'target' => true,
-                'data-*' => true,
-                'disabled' => true,
-                'aria-describedby' => true,
-                'aria-label' => true,
-                'rel' => true,
-            ),
-            'label' => array(
-                'for' => true,
-            ),
-            'select' => array(
-                'class' =>  true,
-                'id' => true,
-                'name' => true,
-                'data-*' => true,
-            ),
-            'option' => array(
-                'name' => true,
-                'value' => true,
-                'selected' => true,
-            ),
-            'input' => array(
-                'type' => true,
-                'id' => true,
-                'value' => true,
-                'class' => true,
-                'name' => true,
-                'checked' => true,
-                'data-*' => true,
-                'min' => true,
-                'max' => true,
-                'step' => true,
-                'disabled' => true,
-                'readonly' => true
-            ),
-            'textarea' => array(
-                'id' => true,
-                'value' => true,
-                'class' => true,
-                'name' => true,
-                'data-*' => true,
-                'disabled' => true,
-                'rows' => true,
-                'cols' => true,
-            ),
-            'em'     => array(
-                'class' => array(),
-            ),
-            'strong' => array(
-                'class' => array(),
-            ),
-            'i' => array(
-                'class' => array(),
-            ),
-            'svg' => array(
-                'class' => true,
-                'aria-hidden' => true,
-                'aria-labelledby' => true,
-                'role' => true,
-                'version' => true,
-                'xmlns' => true,
-                'width' => true,
-                'height' => true,
-                'viewbox' => true,
-                'xmlns:xlink' => true,
-                'xml:space' => true,
-            ),
-            'g' => array(),
-            'path' => array(
-                'd' => true,
-                'fill' => true,
-            )
-        );
 	}
 
 	/**
-	 * Render one settings tab from its declarative field definitions.
+	 * A field-definition file's fields, after the wpmozo_wishlist_settings_fields
+	 * filter.
 	 *
-	 * Each tab file returns an array of field arrays, every one carrying its own
-	 * 'type'. Walking them here reproduces exactly what the old inline templates
-	 * echoed, while keeping the field list — and its defaults — readable as data.
+	 * The filter is the extension seam: Pro inserts its premium fields into a
+	 * file's list here, and because saveable_defaults() reads the same filtered
+	 * list, those fields save with no extra hook. It still receives the file name
+	 * ('setting-options', 'style-options'), not the sub-tab.
 	 *
-	 * The wpmozo_wishlist_settings_fields filter is the extension seam: Pro inserts
-	 * its premium fields into a section's list here, and because saveable_defaults()
-	 * reads the same filtered list, those fields save with no extra hook.
-	 *
-	 * @since     1.3.0
+	 * @since     2.0.1
 	 * @param     string    $file    Field-definition file within this directory.
-	 * @return    string    Rendered, kses-filtered HTML for the tab.
+	 * @return    array
 	 */
-	public function render_group( $file ) {
-		// A section can be virtual — no core file, its fields supplied entirely by
-		// the filter (Pro's own-store License tab is built this way).
-		$path    = __DIR__ . '/' . $file;
-		$fields  = file_exists( $path ) ? include $path : array();
-		$section = basename( $file, '.php' );
-		$fields  = apply_filters( 'wpmozo_wishlist_settings_fields', is_array( $fields ) ? $fields : array(), $section );
-		$html    = '';
-		foreach ( $fields as $atts ) {
-			$html .= wp_kses( $this->render( $atts['type'], $atts ), $this->allowed_html_tags );
+	private function group_fields( $file ) {
+		// A group can be virtual — no core file, its fields supplied entirely by
+		// the filter (Pro's own-store License sub-tab is built this way).
+		$path   = __DIR__ . '/' . $file;
+		$fields = file_exists( $path ) ? include $path : array();
+		return apply_filters( 'wpmozo_wishlist_settings_fields', is_array( $fields ) ? $fields : array(), basename( $file, '.php' ) );
+	}
+
+	/**
+	 * The top-level fields shown on one sub-tab.
+	 *
+	 * A field with no 'section' of its own — Pro's premium fields, which the
+	 * filter slots in after the core field they follow — joins the sub-tab of the
+	 * field before it. A sub-tab the core doesn't define is filled by the filter
+	 * alone, under its own name.
+	 *
+	 * @since     2.0.1
+	 * @param     string    $section    Sub-tab key.
+	 * @return    array
+	 */
+	public function section_fields( $section ) {
+		if ( ! isset( $this->section_files[ $section ] ) ) {
+			return $this->group_fields( $section . '.php' );
 		}
-		return $html;
+
+		$file    = $this->section_files[ $section ];
+		$current = array_search( $file, $this->section_files, true );
+		$fields  = array();
+		foreach ( $this->group_fields( $file ) as $field ) {
+			if ( isset( $field['section'] ) ) {
+				$current = $field['section'];
+			}
+			if ( $current === $section ) {
+				$fields[] = $field;
+			}
+		}
+		return $fields;
+	}
+
+	/**
+	 * The fields on one sub-tab that the settings form saves, by option name.
+	 *
+	 * @since     2.0.1
+	 * @param     string    $section    Sub-tab key.
+	 * @return    array     option name => field definition.
+	 */
+	public function saveable_fields( $section ) {
+		return $this->flatten( $this->section_fields( $section ) );
 	}
 
 	/**
 	 * Declared default for every option the settings screen can save.
 	 *
-	 * Read from the same files the screen renders, through the same
-	 * wpmozo_wishlist_settings_fields filter, so a field's default and the value
-	 * its input is seeded with can never drift apart. dont_save fields (shortcodes)
-	 * are skipped since they are never persisted.
+	 * Read from the same files the screen renders, through the same filter, so a
+	 * field's default and the value its input is seeded with can never drift
+	 * apart. dont_save fields (shortcodes) are skipped since they are never
+	 * persisted.
 	 *
 	 * @since     1.3.0
 	 * @return    array    option name => default value.
 	 */
 	public function saveable_defaults() {
-		$defaults = array();
-		foreach ( array( 'setting-options.php', 'style-options.php' ) as $file ) {
-			$fields = include __DIR__ . '/' . $file;
-			$fields = apply_filters( 'wpmozo_wishlist_settings_fields', is_array( $fields ) ? $fields : array(), basename( $file, '.php' ) );
-			$this->collect_defaults( $fields, $defaults );
-		}
-		return $defaults;
+		$fields = array_merge( $this->group_fields( 'setting-options.php' ), $this->group_fields( 'style-options.php' ) );
+		return wp_list_pluck( $this->flatten( $fields ), 'default' );
 	}
 
 	/**
-	 * Flatten a field tree into option name => default, recursing into fieldsets.
+	 * Flatten a field tree into option name => field, recursing into fieldsets.
 	 *
-	 * @since     1.3.0
+	 * @since     2.0.1
 	 * @param     array    $fields
-	 * @param     array    $defaults    Collected by reference.
-	 * @return    void
-	 */
-	private function collect_defaults( $fields, &$defaults ) {
-		foreach ( $fields as $field ) {
-			if ( isset( $field['fields'] ) && is_array( $field['fields'] ) ) {
-				$this->collect_defaults( $field['fields'], $defaults );
-				continue;
-			}
-			if ( ! isset( $field['name'] ) || ! array_key_exists( 'default', $field ) || ! empty( $field['dont_save'] ) ) {
-				continue;
-			}
-			$defaults[ $field['name'] ] = $field['default'];
-		}
-	}
-
-	/**
-	 * Dispatch a field to its renderer.
-	 *
-	 * Resolved by method name rather than a switch so Pro can add premium field
-	 * types (its own render_* methods) by subclassing, without touching this
-	 * dispatcher. A couple of type strings don't map one-to-one to their method.
-	 *
-	 * @since     1.3.0
-	 * @param     string    $type
-	 * @param     array     $atts
-	 * @return    string
-	 */
-	public function render( $type, $atts ) {
-		$aliases = array(
-			'fontsizeslider' => 'render_fontsizefield',
-			'radiobuttons'   => 'render_radio_buttons',
-		);
-		$method = isset( $aliases[ $type ] ) ? $aliases[ $type ] : 'render_' . $type;
-
-		if ( method_exists( $this, $method ) ) {
-			return $this->$method( $atts );
-		}
-
-		return esc_html__( 'Please define a field type.', 'wpmozo-wishlist-lite-for-woocommerce' );
-	}
-
-	/**
-	 * Common field pieces every renderer builds the same way: the dependency
-	 * data-attributes, the save marker class, and the flattened extra attrs.
-	 *
-	 * Renderers destructure what they need into the same local names their
-	 * sprintf() already uses, so the markup templates stay untouched.
-	 *
-	 * @since     1.3.0
-	 * @param     array    $atts
+	 * @param     bool     $all       Include fields that are never saved, too.
 	 * @return    array
 	 */
-	protected function field_attrs( $atts ) {
-		$attrs = isset( $atts['attrs'] ) ? $atts['attrs'] : '';
-
-		if ( is_array( $attrs ) ) {
-			array_walk( $attrs, function( &$value, $key ) {
-				$value = $key . '="'. $value .'"';
-			});
-			$attrs = implode( ' ', $attrs );
+	private function flatten( $fields, $all = false ) {
+		$flat = array();
+		foreach ( $fields as $field ) {
+			if ( isset( $field['fields'] ) && is_array( $field['fields'] ) ) {
+				$flat += $this->flatten( $field['fields'], $all );
+				continue;
+			}
+			if ( ! isset( $field['name'] ) ) {
+				continue;
+			}
+			if ( ! $all && ( ! array_key_exists( 'default', $field ) || ! empty( $field['dont_save'] ) ) ) {
+				continue;
+			}
+			$flat[ $field['name'] ] = $field;
 		}
+		return $flat;
+	}
 
+	/**
+	 * Settle dependencies on a field that lives on another sub-tab.
+	 *
+	 * admin.js shows and hides dependent fields from the controlling input, but
+	 * only the current sub-tab is on the page. When none of a field's controls
+	 * are here (the price drop badge styles, say, follow the General toggle), its
+	 * visibility is decided now from the saved value, the same test admin.js runs.
+	 *
+	 * @since     2.0.1
+	 * @param     array    $fields
+	 * @param     array    $names    Names of the fields on this sub-tab.
+	 * @param     array    $saved    Saved options over their defaults.
+	 * @return    array
+	 */
+	private function settle_outside_dependencies( $fields, $names, $saved ) {
+		foreach ( $fields as $index => $field ) {
+			if ( ! empty( $field['dependency'] ) && isset( $field['depends_on'] ) ) {
+				$controls = array_map( 'trim', explode( ',', $field['depends_on'] ) );
+
+				if ( ! array_intersect( $controls, $names ) ) {
+					// No depends_on_value means "shown while the toggle is on".
+					$wanted = isset( $field['depends_on_value'] ) ? explode( ',', (string) $field['depends_on_value'] ) : array( 'on' );
+					$shown  = false;
+					foreach ( $controls as $control ) {
+						if ( isset( $saved[ $control ] ) && in_array( (string) $saved[ $control ], $wanted, true ) ) {
+							$shown = true;
+						}
+					}
+					unset( $field['dependency'], $field['depends_on'], $field['depends_on_value'] );
+					$field['hidden'] = ! $shown;
+				}
+			}
+
+			if ( isset( $field['fields'] ) && is_array( $field['fields'] ) ) {
+				$field['fields'] = $this->settle_outside_dependencies( $field['fields'], $names, $saved );
+			}
+			$fields[ $index ] = $field;
+		}
+		return $fields;
+	}
+
+
+	/**
+	 * One sub-tab as WooCommerce settings fields, for WC_Admin_Settings::output_fields().
+	 *
+	 * Toggles, dropdowns, text and number fields become WooCommerce's own
+	 * checkbox, select, text and number fields. Fieldsets become headed sections,
+	 * and the few controls WooCommerce has no type for (a shortcode to copy, a
+	 * colour with transparency, a size with its unit) are drawn by this class
+	 * through WooCommerce's woocommerce_admin_field_{type} action.
+	 *
+	 * @since     2.0.1
+	 * @param     string    $section    Sub-tab key.
+	 * @return    array
+	 */
+	public function wc_fields( $section ) {
+		$fields = $this->section_fields( $section );
+		$names  = array_keys( $this->flatten( $fields, true ) );
+		$saved  = get_option( $this->plugin_option, array() );
+		$saved  = array_merge( $this->saveable_defaults(), is_array( $saved ) ? $saved : array() );
+		$fields = $this->settle_outside_dependencies( $fields, $names, $saved );
+
+		$wc   = array();
+		$open = false;
+		foreach ( $fields as $field ) {
+			if ( 'fieldset' === $field['type'] ) {
+				if ( $open ) {
+					$wc[] = array( 'type' => 'wpmozo_section_end' );
+					$open = false;
+				}
+				$wc[] = array(
+					'type'   => 'wpmozo_section',
+					'id'     => $field['name'],
+					'title'  => $field['label'],
+					'wpmozo' => $field,
+				);
+				foreach ( $field['fields'] as $child ) {
+					$wc[] = $this->wc_field( $child, $saved );
+				}
+				$wc[] = array( 'type' => 'wpmozo_section_end' );
+				continue;
+			}
+
+			// Fields outside a fieldset share an untitled section.
+			if ( ! $open ) {
+				$wc[] = array( 'type' => 'wpmozo_section', 'id' => '', 'title' => '', 'wpmozo' => array() );
+				$open = true;
+			}
+			$wc[] = $this->wc_field( $field, $saved );
+		}
+		if ( $open ) {
+			$wc[] = array( 'type' => 'wpmozo_section_end' );
+		}
+		return $wc;
+	}
+
+	/**
+	 * One field definition as a WooCommerce settings field. The definition rides
+	 * along under 'wpmozo' for the renderers this class adds.
+	 *
+	 * @since     2.0.1
+	 * @param     array    $field
+	 * @param     array    $saved    Saved options over their defaults.
+	 * @return    array
+	 */
+	protected function wc_field( $field, $saved ) {
+		$name  = $field['name'];
+		$value = isset( $saved[ $name ] ) ? $saved[ $name ] : ( isset( $field['default'] ) ? $field['default'] : '' );
+		$attrs = isset( $field['attrs'] ) && is_array( $field['attrs'] ) ? $field['attrs'] : array();
+
+		$wc = array(
+			'id'                => $name,
+			'title'             => isset( $field['label'] ) ? $field['label'] : '',
+			'desc'              => isset( $field['info'] ) ? $field['info'] : '',
+			'value'             => $value,
+			'default'           => isset( $field['default'] ) ? $field['default'] : '',
+			// Its toggle is on another sub-tab and is off; see settle_outside_dependencies().
+			'row_class'         => ! empty( $field['hidden'] ) ? 'wpmozo-hidden' : '',
+			'custom_attributes' => array_merge( $attrs, $this->dependency_attributes( $field ) ),
+			'wpmozo'            => $field,
+		);
+
+		switch ( $field['type'] ) {
+			case 'toggle':
+				$wc['type']  = 'checkbox';
+				$wc['value'] = 'on' === $value ? 'yes' : 'no';
+				break;
+			case 'dropdown':
+				$wc['type']    = 'select';
+				$wc['options'] = $field['options'];
+				break;
+			case 'textfield':
+				$wc['type'] = 'text';
+				break;
+			case 'textarea':
+				$wc['type'] = 'textarea';
+				$wc['css']  = 'min-height: 80px;';
+				break;
+			case 'numberfield':
+				$wc['type'] = 'number';
+				foreach ( array( 'min', 'max', 'step' ) as $limit ) {
+					if ( isset( $field[ $limit ] ) ) {
+						$wc['custom_attributes'][ $limit ] = $field[ $limit ];
+					}
+				}
+				break;
+			default:
+				$wc['type'] = 'wpmozo_' . $field['type'];
+		}
+		return $wc;
+	}
+
+	/**
+	 * The data attributes admin.js reads to show a field only while its control
+	 * holds one of the listed values. A toggle counts as 'on' or 'off', and a
+	 * field that names no value follows its toggle being on.
+	 *
+	 * @since     2.0.1
+	 * @param     array    $field
+	 * @return    array
+	 */
+	protected function dependency_attributes( $field ) {
+		if ( empty( $field['dependency'] ) || empty( $field['depends_on'] ) ) {
+			return array();
+		}
 		return array(
-			'dependency'       => isset( $atts['dependency'] ) && $atts['dependency'] ? ' data-dependency="yes"'                                        : '',
-			'depend'           => isset( $atts['depends_on'] )                        ? ' data-depends_on="' . $atts['depends_on'] . '"'                 : '',
-			'depends_on_value' => isset( $atts['depends_on_value'] )                  ? ' data-depends_on_value="' . $atts['depends_on_value'] . '"'     : '',
-			'save_class'       => isset( $atts['dont_save'] ) && $atts['dont_save']   ? ''                                                               : ' wpmozo_panel_value',
-			'attrs'            => $attrs,
+			'data-wpmozo-depends-on'    => $field['depends_on'],
+			'data-wpmozo-depends-value' => isset( $field['depends_on_value'] ) ? $field['depends_on_value'] : 'on',
 		);
 	}
 
-	private function render_textfield( $atts ) {
-		$label              = $atts['label'];
-        $name 	            = $atts['name'];
-        $default	        = $atts['default'];
-        $info 	            = $atts['info'];
-        [ 'dependency' => $dependency, 'depend' => $depend, 'depends_on_value' => $depends_on_value, 'save_class' => $save_class, 'attrs' => $attrs ] = $this->field_attrs( $atts );
-        $label_field = '';
-        $value = $default;
-
-        $plugin_option = get_option( $this->plugin_option );
-        if ( isset( $plugin_option ) && isset( $plugin_option[ $name ] ) ) {
-    	    $value = $plugin_option[ $name ];
-        }
-
-        if ( $label ) {
-            $label_field = sprintf(
-                '<div class="wpmozo_panel_label_control">
-                    <label for="%1$s">%2$s</label>
-                </div>',
-                $name,
-                $label
-            );
-        }
-
-        return sprintf(
-            '<div class="wpmozo_panel_field" %1$s %2$s %9$s>
-                %3$s
-                <div class="wpmozo_panel_field_control">
-                    <input type="text" id="%4$s" class="wpmozo_panel_textfield%5$s" name="%4$s" value="%6$s" %7$s />
-                </div>
-                <span class="wpmozo_panel_settings_info">%8$s</span>
-            </div>',
-            $dependency,
-            $depend,
-            $label_field,
-            $name,
-            $save_class,
-            $value,
-            $attrs,
-            $info,
-            $depends_on_value
-        );
+	/**
+	 * Field types this class draws itself, without the wpmozo_ prefix. Each is
+	 * drawn by render_wc_{type}(); Pro adds its own.
+	 *
+	 * @since     2.0.1
+	 * @return    array
+	 */
+	protected function custom_field_types() {
+		return array( 'section', 'section_end', 'shortcode', 'colorpicker', 'fontsizeslider' );
 	}
 
-	private function render_fontsizefield( $atts ) {
-		$label   = $atts['label'];
-		$name    = $atts['name'];
-		$default = $atts['default'];
-		$info    = $atts['info'];
-		[ 'dependency' => $dependency, 'depend' => $depend, 'depends_on_value' => $depends_on_value, 'save_class' => $save_class ] = $this->field_attrs( $atts );
-		$label_field = '';
-		$value = $default;
-
-		$plugin_option = get_option( $this->plugin_option );
-		if ( isset( $plugin_option ) && isset( $plugin_option[ $name ] ) ) {
-			$value = $plugin_option[ $name ];
+	/**
+	 * Hook the custom types onto WooCommerce's field output.
+	 *
+	 * @since     2.0.1
+	 */
+	public function register_field_types() {
+		foreach ( $this->custom_field_types() as $type ) {
+			if ( ! has_action( 'woocommerce_admin_field_wpmozo_' . $type ) ) {
+				add_action( 'woocommerce_admin_field_wpmozo_' . $type, array( $this, 'render_wc_' . $type ) );
+			}
 		}
+	}
 
-		preg_match( '/^([0-9\.]+)([a-z%]*)$/i', $value, $matches );
-		$numeric_value = isset( $matches[1] ) ? $matches[1] : intval( $value );
-		$unit_value    = isset( $matches[2] ) && $matches[2] !== '' ? $matches[2] : 'px';
-
-		if ( $label ) {
-			$label_field = sprintf(
-				'<div class="wpmozo_panel_label_control">
-					<label for="%1$s">%2$s</label>
-				</div>',
-				$name,
-				$label
-			);
+	/**
+	 * A settings row in WooCommerce's markup around a control the caller built
+	 * and escaped.
+	 *
+	 * @since     2.0.1
+	 * @param     array     $value      The field as output_fields() passes it.
+	 * @param     string    $control
+	 * @param     string    $label_for  Element the row title labels; '' for a group.
+	 */
+	protected function wc_row( $value, $control, $label_for = null ) {
+		$label_for = null === $label_for ? $value['id'] : $label_for;
+		$field     = $value['wpmozo'];
+		$depends   = '';
+		foreach ( $this->dependency_attributes( $field ) as $attribute => $attribute_value ) {
+			$depends .= ' ' . $attribute . '="' . esc_attr( $attribute_value ) . '"';
 		}
+		?>
+		<tr class="<?php echo esc_attr( $value['row_class'] ); ?>"<?php echo $depends; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?>>
+			<th scope="row" class="titledesc">
+				<?php if ( '' !== $label_for ) { ?>
+					<label for="<?php echo esc_attr( $label_for ); ?>"><?php echo esc_html( $value['title'] ); ?></label>
+				<?php } else { ?>
+					<?php echo esc_html( $value['title'] ); ?>
+				<?php } ?>
+			</th>
+			<td class="forminp forminp-<?php echo esc_attr( sanitize_title( $value['type'] ) ); ?>">
+				<?php echo $control; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built and escaped by the caller. ?>
+				<?php if ( '' !== $value['desc'] ) { ?>
+					<p class="description"><?php echo wp_kses_post( $value['desc'] ); ?></p>
+				<?php } ?>
+			</td>
+		</tr>
+		<?php
+	}
 
-		$options     = array( 'px', 'pt', 'pc', 'em', 'rem', 'vh', 'vw', '%' );
-		$option_html = '';
-		foreach ( $options as $option ) {
-			$option_html .= '<option value="' . esc_attr( $option ) . '" ' . selected( $unit_value, esc_attr( $option ), false ) . '>' . esc_html( $option ) . '</option>';
+	/**
+	 * Opens a section: WooCommerce's heading and form table, inside a wrapper so a
+	 * whole fieldset can be shown or hidden with its toggle.
+	 *
+	 * @since     2.0.1
+	 * @param     array    $value
+	 */
+	public function render_wc_section( $value ) {
+		$field   = $value['wpmozo'];
+		$depends = '';
+		foreach ( $this->dependency_attributes( $field ) as $attribute => $attribute_value ) {
+			$depends .= ' ' . $attribute . '="' . esc_attr( $attribute_value ) . '"';
 		}
+		printf(
+			'<div class="wpmozo-settings-section"%1$s%2$s%3$s>',
+			'' !== $value['id'] ? ' id="' . esc_attr( $value['id'] ) . '"' : '',
+			! empty( $field['hidden'] ) ? ' hidden' : '',
+			$depends // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+		);
+		if ( '' !== $value['title'] ) {
+			echo '<h2>' . esc_html( $value['title'] ) . '</h2>';
+		}
+		echo '<table class="form-table">';
+	}
 
-		return sprintf(
-			'<div class="wpmozo_panel_field" %1$s %2$s %9$s>
-				%3$s
-				<div class="wpmozo_panel_field_control">
-					<div class="wpmozo_panel_font_range_slider">
-						<input type="range" min="0" max="100" step="1" value="%6$s" class="wpmozo_range_slider" />
-						<div class="wpmozo_font_size_input_group">
-							<input type="number" min="0" max="100" step="1" value="%6$s" class="wpmozo_range_slider_value" />
-							<select class="wpmozo_font_size_unit">%10$s</select>
-						</div>
-					</div>
-					<input type="hidden" id="%4$s" class="%5$s" name="%4$s" value="%7$s" />
-				</div>
-				<span class="wpmozo_panel_settings_info">%8$s</span>
-			</div>',
-			$dependency,
-			$depend,
-			$label_field,
-			$name,
-			$save_class,
-			$numeric_value,
+	/**
+	 * @since     2.0.1
+	 */
+	public function render_wc_section_end() {
+		echo '</table></div>';
+	}
+
+	/**
+	 * A shortcode to paste elsewhere: read-only, with a Copy button. Never saved,
+	 * so the input has no name.
+	 *
+	 * @since     2.0.1
+	 * @param     array    $value
+	 */
+	public function render_wc_shortcode( $value ) {
+		$this->wc_row(
 			$value,
-			$info,
-			$depends_on_value,
-			$option_html
+			sprintf(
+				'<input type="text" id="%1$s" class="code wpmozo-shortcode" value="%2$s" size="%3$d" readonly /> <button type="button" class="button wpmozo-copy-shortcode" data-copied="%4$s">%5$s</button>',
+				esc_attr( $value['id'] ),
+				esc_attr( $value['value'] ),
+				strlen( $value['value'] ) + 2,
+				esc_attr__( 'Copied', 'wpmozo-wishlist-lite-for-woocommerce' ),
+				esc_html__( 'Copy', 'wpmozo-wishlist-lite-for-woocommerce' )
+			)
 		);
 	}
 
-    private function render_shortcode( $atts ) {
-        $label              = $atts['label'];
-        $name               = $atts['name'];
-        $default            = $atts['default'];
-        $info               = $atts['info'];
-        [ 'dependency' => $dependency, 'depend' => $depend, 'depends_on_value' => $depends_on_value, 'save_class' => $save_class, 'attrs' => $attrs ] = $this->field_attrs( $atts );
-        $label_field = '';
-        $value = $default;
-
-        if ( $label ) {
-            $label_field = sprintf(
-                '<div class="wpmozo_panel_label_control">
-                    <label for="%1$s">%2$s</label>
-                </div>',
-                $name,
-                $label
-            );
-        }
-
-        ob_start();
-        include WPMOZO_WISHLIST_PATH . 'admin/assets/images/copy.svg';
-        include WPMOZO_WISHLIST_PATH . 'admin/assets/images/check.svg';
-        $copy_svg = ob_get_contents();
-        ob_end_clean();
-        $copy = '<span class="wpmozo_copy_shortcode" title="'. esc_html__( 'Copy Shortcode', 'wpmozo-wishlist-lite-for-woocommerce' ) .'">'. $copy_svg .'</span>';
-
-        return sprintf(
-            '<div class="wpmozo_panel_field" %1$s %2$s %9$s>
-                %3$s
-                <div class="wpmozo_panel_field_control">
-                    <input type="text" id="%4$s" class="wpmozo_panel_textfield%5$s" name="%4$s" value="%6$s" %7$s readonly />
-                    %10$s
-                </div>
-                <span class="wpmozo_panel_settings_info">%8$s</span>
-            </div>',
-            $dependency,
-            $depend,
-            $label_field,
-            $name,
-            $save_class,
-            $value,
-            $attrs,
-            $info,
-            $depends_on_value,
-            $copy
-        );
-    }
-
-    private function render_textarea( $atts ) {
-        $label              = $atts['label'];
-        $name               = $atts['name'];
-        $default            = $atts['default'];
-        $info               = $atts['info'];
-        [ 'dependency' => $dependency, 'depend' => $depend, 'depends_on_value' => $depends_on_value, 'save_class' => $save_class, 'attrs' => $attrs ] = $this->field_attrs( $atts );
-        $label_field = '';
-        $value = $default;
-
-        $plugin_option = get_option( $this->plugin_option );
-        if ( isset( $plugin_option ) && isset( $plugin_option[ $name ] ) ) {
-            $value = $plugin_option[ $name ];
-        }
-
-        if ( $label ) {
-            $label_field = sprintf(
-                '<div class="wpmozo_panel_label_control">
-                    <label for="%1$s">%2$s</label>
-                </div>',
-                $name,
-                $label
-            );
-        }
-
-        return sprintf(
-            '<div class="wpmozo_panel_field" %1$s %2$s %9$s>
-                %3$s
-                <div class="wpmozo_panel_field_control">
-                    <textarea id="%4$s" class="wpmozo_panel_textarea%5$s" name="%4$s" %7$s>%6$s</textarea>
-                </div>
-                <span class="wpmozo_panel_settings_info">%8$s</span>
-            </div>',
-            $dependency,
-            $depend,
-            $label_field,
-            $name,
-            $save_class,
-            $value,
-            $attrs,
-            $info,
-            $depends_on_value
-        );
-    }
-
-	private function render_dropdown( $atts ) {
-		$label  	        = $atts['label'];
-        $name 		        = $atts['name'];
-        $default            = $atts['default'];
-        $info 		        = $atts['info'];
-        $options            = $atts['options'];
-        [ 'dependency' => $dependency, 'depend' => $depend, 'depends_on_value' => $depends_on_value, 'save_class' => $save_class, 'attrs' => $attrs ] = $this->field_attrs( $atts );
-        $label_field = '';
-        $value = $default;
-
-        $plugin_option = get_option( $this->plugin_option );
-        if ( isset( $plugin_option ) && isset( $plugin_option[ $name ] ) ) {
-    	    $value = $plugin_option[ $name ];
-        }
-
-        if ( is_array( $options ) && ! empty( $options ) ) {
-	        $list = '';
-	        foreach( $options as $key => $option ) {
-	            $selected   = ( $key == $value ) ? 'selected' : '';
-                $list      .= sprintf(
-                    '<option value="%1$s" %2$s>%3$s</option>',
-                    $key,
-                    $selected,
-                    $option
-                );
-	        }
-
-            if ( $label ) {
-                $label_field = sprintf(
-                    '<div class="wpmozo_panel_label_control">
-                        <label for="%1$s">%2$s</label>
-                    </div>',
-                    $name,
-                    $label
-                );
-            }
-
-            return sprintf(
-                '<div class="wpmozo_panel_field" %1$s %2$s %9$s>
-                    %3$s
-                        <div class="wpmozo_panel_field_control">
-                            <div class="wpmozo_panel_select">
-                                <select id="%4$s" class="wpmozo_panel_dropdown%5$s" name="%4$s" %6$s>
-                                    %7$s
-                                </select>
-                            </div>
-                        </div>
-                        <span class="wpmozo_panel_settings_info">%8$s</span>
-                </div>',
-                $dependency,
-                $depend,
-                $label_field,
-                $name,
-                $save_class,
-                $attrs,
-                $list,
-                $info,
-                $depends_on_value
-            );
-        } else {
-        	return '';
-        }
+	/**
+	 * WordPress's colour picker, with the alpha slider wherever the field asks
+	 * for data-alpha-enabled.
+	 *
+	 * @since     2.0.1
+	 * @param     array    $value
+	 */
+	public function render_wc_colorpicker( $value ) {
+		$attributes = '';
+		$attrs      = isset( $value['wpmozo']['attrs'] ) && is_array( $value['wpmozo']['attrs'] ) ? $value['wpmozo']['attrs'] : array();
+		foreach ( $attrs as $attribute => $attribute_value ) {
+			$attributes .= ' ' . esc_attr( $attribute ) . '="' . esc_attr( $attribute_value ) . '"';
+		}
+		$this->wc_row(
+			$value,
+			sprintf(
+				'<input type="text" id="%1$s" name="%1$s" class="wpmozo-color-picker" value="%2$s"%3$s />',
+				esc_attr( $value['id'] ),
+				esc_attr( $value['value'] ),
+				$attributes
+			)
+		);
 	}
 
-	private function render_toggle( $atts ) {
-		$label  	 = $atts['label'];
-        $name 		 = $atts['name'];
-        $default	 = $atts['default'];
-        $info 		 = $atts['info'];
-        [ 'dependency' => $dependency, 'depend' => $depends_on, 'save_class' => $save_class, 'attrs' => $attrs ] = $this->field_attrs( $atts );
-        $dependent   = isset( $atts['dependent'] ) ? ' data-dependent="' . $atts['dependent'] . '"' : '';
-        $label_field = '';
+	/**
+	 * A size and its unit. They post separately and the save joins them, so the
+	 * stored value is what it always was: '16px', '1.2em'.
+	 *
+	 * @since     2.0.1
+	 * @param     array    $value
+	 */
+	public function render_wc_fontsizeslider( $value ) {
+		preg_match( '/^([0-9.]+)([a-z%]*)$/i', (string) $value['value'], $matches );
+		$number = isset( $matches[1] ) ? $matches[1] : '';
+		$unit   = ! empty( $matches[2] ) ? $matches[2] : 'px';
 
-        $value = $default;
+		$units = '';
+		foreach ( self::font_size_units() as $option ) {
+			$units .= sprintf( '<option value="%1$s"%2$s>%1$s</option>', esc_attr( $option ), selected( $unit, $option, false ) );
+		}
 
-        $plugin_option = get_option( $this->plugin_option );
-        if ( isset( $plugin_option ) && isset( $plugin_option[ $name ] ) ) {
-    	    $value = $plugin_option[ $name ];
-        }
-
-        if ( $label ) {
-            $label_field = sprintf(
-                '<div class="wpmozo_panel_label_control">
-                    <label for="%1$s">%2$s</label>
-                </div>',
-                $name,
-                $label
-            );
-        }
-
-        $checked	= 'on' === $value ? ' checked="checked"' : '';
-
-        return sprintf(
-            '<div class="wpmozo_panel_field"  %1$s %2$s %3$s>
-                %4$s
-                <div class="wpmozo_panel_field_control">
-                    <input type="checkbox" id="%5$s" class="wpmozo_panel_toggle%6$s" value="%7$s" name="%5$s" %8$s %9$s />
-                    <span class="wpmozo_panel_toggle_slider"></span>
-                </div>
-                <span class="wpmozo_panel_settings_info">%10$s</span>
-            </div>',
-            $dependency,
-            $dependent,
-            $depends_on,
-            $label_field,
-            $name,
-            $save_class,
-            $value,
-            $checked,
-            $attrs,
-            $info
-        );
+		$this->wc_row(
+			$value,
+			sprintf(
+				'<input type="number" id="%1$s" name="%1$s" class="wpmozo-font-size" value="%2$s" min="0" step="any" /> <select name="%1$s_unit" class="wpmozo-font-size-unit" aria-label="%3$s">%4$s</select>',
+				esc_attr( $value['id'] ),
+				esc_attr( $number ),
+				esc_attr__( 'Unit', 'wpmozo-wishlist-lite-for-woocommerce' ),
+				$units
+			)
+		);
 	}
 
-	private function render_colorpicker( $atts ) {
-		$label              = $atts['label'];
-        $name 	            = $atts['name'];
-        $value	            = $atts['default'];
-        $info 	            = $atts['info'];
-        [ 'dependency' => $dependency, 'depend' => $depend, 'depends_on_value' => $depends_on_value, 'save_class' => $save_class, 'attrs' => $attrs ] = $this->field_attrs( $atts );
-        $label_field = '';
-        $plugin_option = get_option( $this->plugin_option );
-        if ( isset( $plugin_option ) && isset( $plugin_option[ $name ] ) ) {
-    	    $value = $plugin_option[ $name ];
-        }
-
-        if ( $label ) {
-            $label_field = sprintf(
-                '<div class="wpmozo_panel_label_control">
-                    <label for="%1$s">%2$s</label>
-                </div>',
-                $name,
-                $label
-            );
-        }
-
-        return sprintf(
-            '<div class="wpmozo_panel_field" %1$s %2$s %9$s>
-                %3$s
-                <div class="wpmozo_panel_field_control">
-                    <input type="text" id="%4$s" class="wpmozo_panel_colorpicker%5$s" name="%4$s" value="%6$s" %7$s />
-                </div>
-                <span class="wpmozo_panel_settings_info">%8$s</span>
-            </div>',
-            $dependency,
-            $depend,
-            $label_field,
-            $name,
-            $save_class,
-            $value,
-            $attrs,
-            $info,
-            $depends_on_value
-        );
+	/**
+	 * Units a font-size field offers.
+	 *
+	 * @since     2.0.1
+	 * @return    array
+	 */
+	public static function font_size_units() {
+		return array( 'px', 'pt', 'pc', 'em', 'rem', 'vh', 'vw', '%' );
 	}
 
-	private function render_fieldset( $atts ) {
-        $label              = $atts['label'];
-		$name               = $atts['name'];
-		$fields 	        = $atts['fields'];
-		$cols   	        = $atts['cols'];
-        $dependency         = isset( $atts['dependency'] ) && $atts['dependency']  ? ' data-dependency="yes"'                          : '';
-        $depend             = isset( $atts['depends_on'] )                         ? ' data-depends_on="' . $atts['depends_on'] . '"'  : '';
-        $depends_on_value   = isset( $atts['depends_on_value'] )                   ? ' data-depends_on_value="' . $atts['depends_on_value'] . '"'  : '';
-        $cols_class         = isset( $atts['cols'] )	                            ? ' wpmozo_panel_fields_cols_' . $cols                     : '';
-        $label_field        = '';
-
-        if ( is_array( $fields ) && ! empty( $fields ) ) {
-        	$fieldset_fields = '';
-        	foreach ( $fields as $index => $field ) {
-        		$type = $field['type'];
-        		$fieldset_fields .= $this->render( $type, $field );
-                if ( $atts['cols'] && 0 !== intval( $atts['cols'] ) ) {
-                    if ( 0 === ( $index + 1 ) % $cols && ( $index + 1 ) !== count( $fields ) ) {
-                       $fieldset_fields .= '<p class="wpmozo_panel_clearfix"></p>';
-                    }
-                }
-            }
-
-            if ( $label ) {
-                $label_field = sprintf(
-                    '<div class="wpmozo_panel_label_control">
-                        <label for="%1$s">%2$s</label>
-                    </div>',
-                    $name,
-                    $label
-                );
-            }
-
-            return sprintf(
-                '<div id="%1$s" class="wpmozo_panel_field" %2$s %3$s %7$s>
-                    %4$s
-                    <div class="wpmozo_panel_field_control">
-                        <div class="wpmozo_panel_fieldset%5$s">
-                            %6$s
-                        </div>
-                    </div>
-                </div>',
-                $name,
-                $dependency,
-                $depend,
-                $label_field,
-                $cols_class,
-                $fieldset_fields,
-                $depends_on_value
-            );
-        }
-	}
-
-    private function render_button( $atts ) {
-        $label       = $atts['label'];
-        $name        = $atts['name'];
-        $dependency  = isset( $atts['dependency'] ) && $atts['dependency']  ? ' data-dependency="yes"'                          : '';
-        $depend      = isset( $atts['depends_on'] )                         ? ' data-depends_on="' . $atts['depends_on'] . '"'  : '';
-        $attrs       = isset( $atts['attrs'] )                              ? $atts['attrs']                                    : '';
-
-        if ( is_array( $attrs ) ) {
-            array_walk( $attrs, function( &$value, $key ) {
-                $value = $key . '="'. $value .'"';
-            });
-            $attrs = implode( ' ', $attrs );
-        }
-
-        return sprintf(
-            '<div class="wpmozo_panel_field" %1$s %2$s>
-                <div class="wpmozo_panel_field_control">
-                    <a href="#" id="%3$s" class="wpmozo_panel_button" name="%3$s" %4$s>%5$s</a>
-                </div>
-            </div>',
-            $dependency,
-            $depend,
-            $name,
-            $attrs,
-            $label
-        );
-    }
-
-    private function render_buttonset( $atts ) {
-        $name        = $atts['name'];
-        $fields      = $atts['fields'];
-        $cols        = $atts['cols'];
-        $dependency  = isset( $atts['dependency'] ) && $atts['dependency']   ? ' data-dependency="yes"'                          : '';
-        $depend      = isset( $atts['depends_on'] )                          ? ' data-depends_on="' . $atts['depends_on'] . '"'  : '';
-        $cols_class  = isset( $atts['cols'] )                                ? ' wpmozo_panel_fields_cols_' . $cols                     : '';
-
-        if ( is_array( $fields ) && ! empty( $fields ) ) {
-            $button_fields = '';
-            foreach ( $fields as $index => $field ) {
-                $type = $field['type'];
-                $button_fields .= $this->render( $type, $field );
-                if ( $atts['cols'] && 0 !== intval( $atts['cols'] ) ) {
-                    if ( 0 === ( $index + 1 ) % $cols && ( $index + 1 ) !== count( $fields ) ) {
-                        $button_fields .= '<p class="wpmozo_panel_clearfix"></p>';
-                    }
-                }
-            }
-
-            return sprintf(
-                '<div id="%1$s" class="wpmozo_panel_field" %2$s %3$s>
-                    <div class="wpmozo_panel_field_control">
-                        <div class="wpmozo_panel_buttonset%4$s">
-                            %5$s
-                        </div>
-                    </div>
-                    <span class="wpmozo_panel_settings_info">%6$s</span>
-                </div>',
-                $name,
-                $dependency,
-                $depend,
-                $cols_class,
-                $button_fields,
-                $info
-            );
-        }
-    }
 }

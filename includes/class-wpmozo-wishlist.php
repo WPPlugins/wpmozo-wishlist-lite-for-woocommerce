@@ -75,6 +75,15 @@ class WPMOZO_Wishlist {
 	private $loader;
 
 	/**
+	 * Declared defaults of every settings field, by locale, built on first use.
+	 *
+	 * @since    2.0.1
+	 * @access   private
+	 * @var      array
+	 */
+	private $option_defaults = array();
+
+	/**
 	 * The unique identifier of this plugin.
 	 *
 	 * @since    1.0.0
@@ -306,10 +315,9 @@ class WPMOZO_Wishlist {
 		$this->loader->add_action( 'admin_menu', self::$_admin_instance, 'register_insights_submenu' );
 		$this->loader->add_action( 'admin_enqueue_scripts', self::$_admin_instance, 'enqueue_styles' );
 		$this->loader->add_action( 'admin_enqueue_scripts', self::$_admin_instance, 'enqueue_scripts' );
-		$this->loader->add_action( 'wp_ajax_wpmozo_wishlist_panel_save_settings', self::$_admin_instance, 'save_options' );
  		$this->loader->add_filter( 'plugin_action_links_' . $this->get_plugin_basename(), self::$_admin_instance, 'plugin_action_links' );
         $this->loader->add_filter( 'plugin_row_meta', self::$_admin_instance, 'plugin_row_meta', 10, 4 );
-		$this->loader->add_action( 'wp_ajax_wpmozo_get_popular_products', self::$_admin_instance, 'get_popular_products' );
+		$this->loader->add_filter( 'set_screen_option_wpmozo_wishlist_insights_per_page', self::$_admin_instance, 'save_insights_per_page', 10, 3 );
 
 	}
 
@@ -545,22 +553,54 @@ class WPMOZO_Wishlist {
 	/**
 	 * Retrieve the value for the option.
 	 *
-	 * Unchanged defaults are never stored (see WPMOZO_Wishlist_Admin::save_options),
-	 * so a missing option falls back to the caller's default — a translated string
-	 * that picks up the language file. A stored value is a real customisation and
+	 * Unchanged defaults are never stored (see WPMOZO_Wishlist_Admin::save_settings_section),
+	 * so a missing option falls back to the default its settings field declares,
+	 * translated for the current locale. Looking it up here rather than taking it
+	 * from each caller means the frontend can't fall back to something other than
+	 * what the settings screen shows. A stored value is a real customisation and
 	 * is returned as-is.
 	 *
 	 * @since     1.0.0
 	 * @param 	  string 	$option
-	 * @param 	  string 	$default
+	 * @param 	  string 	$default 	Only for a name no settings field declares.
 	 * @return    mixed  	The option value.
 	 */
 	public function get_single_option( $option, $default = '' ) {
 		$plugin_option  = get_option( $this->get_plugin_option() );
 		$option 		= sanitize_text_field( $option );
-		$default 		= sanitize_text_field( $default );
 
-		return isset( $plugin_option[ $option ] ) ? $plugin_option[ $option ] : $default;
+		if ( is_array( $plugin_option ) && isset( $plugin_option[ $option ] ) ) {
+			return $plugin_option[ $option ];
+		}
+
+		$defaults = $this->option_defaults();
+		return array_key_exists( $option, $defaults ) ? $defaults[ $option ] : sanitize_text_field( $default );
+	}
+
+	/**
+	 * Every settings field's declared default, from the same field files and
+	 * filter the settings screen renders.
+	 *
+	 * Kept per locale, so a switch_to_locale() (an email in the customer's
+	 * language, say) gets its own translations. Only kept once init has run:
+	 * before then the translations aren't loaded, and a set built that early
+	 * would stay untranslated.
+	 *
+	 * @since     2.0.1
+	 * @access    private
+	 * @return    array    option name => default.
+	 */
+	private function option_defaults() {
+		$locale = get_locale();
+		if ( isset( $this->option_defaults[ $locale ] ) ) {
+			return $this->option_defaults[ $locale ];
+		}
+
+		$defaults = self::$_settings_instance ? self::$_settings_instance->saveable_defaults() : array();
+		if ( did_action( 'init' ) ) {
+			$this->option_defaults[ $locale ] = $defaults;
+		}
+		return $defaults;
 	}
 
 	/**
@@ -833,6 +873,7 @@ class WPMOZO_Wishlist {
 			'limit' => 15,
 			'offset' => 0,
 			'search_term' => '',
+			'orderby' => 'wishlist_count',
 			'order' => 'DESC'
 		);
 
@@ -841,6 +882,7 @@ class WPMOZO_Wishlist {
         $limit       	= intval( $args['limit'] );
     	$offset      	= absint( $args['offset'] );
     	$search_term 	= sanitize_text_field( wp_unslash( $args['search_term'] ) );
+    	$orderby     	= 'product_name' === $args['orderby'] ? '`product_name`' : 'wishlist_count';
     	$order       	= strtoupper( sanitize_text_field( wp_unslash( $args['order'] ) ) );
         $order 			= in_array( $order, array( 'ASC', 'DESC' ), true ) ? $order : 'DESC';
 
@@ -848,8 +890,9 @@ class WPMOZO_Wishlist {
 
         // Counting wishlists rather than rows: a customer who saves three variations
         // of the same product has still added it to one wishlist, and the column is
-        // labelled "Wishlist count".
-        $query = "SELECT `product_id`, `product_name`, COUNT(DISTINCT `wishlist_id`) as wishlist_count FROM %i WHERE `product_name` LIKE %s GROUP BY `product_id` ORDER BY wishlist_count {$order}";
+        // labelled "Wishlist count". product_id breaks ties so a page never repeats
+        // or skips a product that shares its count with the next page's first row.
+        $query = "SELECT `product_id`, `product_name`, COUNT(DISTINCT `wishlist_id`) as wishlist_count FROM %i WHERE `product_name` LIKE %s GROUP BY `product_id` ORDER BY {$orderby} {$order}, `product_id` ASC";
 
         $params   = [ $table, '%' . $wpdb->esc_like( $search_term ) . '%' ];
 	    if ( $limit > 0 ) {
@@ -977,6 +1020,7 @@ class WPMOZO_Wishlist {
 			$time 		= substr( '-1', '5', time() );
 			$user_id    = base64_encode( $salt_1 . $string . $time . $salt_2 );
 			$user_id 	= sanitize_text_field( str_shuffle( str_replace( '=', '', $user_id ) ) );
+			// Pro declares cookie_duration; without Pro it isn't a field, so the fallback applies.
 			$cookie_days = absint( $this->get_single_option( 'cookie_duration', 30 ) );
 			$cookie_days = $cookie_days > 0 ? $cookie_days : 30; // guard against a blank/0 setting
 			if ( setcookie( $cookie_name, $user_id, time() + ( 86400 * $cookie_days ), '/') ) { // 86400 = 1 day
@@ -1126,6 +1170,7 @@ class WPMOZO_Wishlist {
 	 * @return   bool
 	 */
 	public function is_multiple_wishlist_enabled() {
+		// A Pro field: without Pro there's nothing declared, so this falls back to off.
 		$multiple_wishlist = $this->get_single_option( 'enable_multiple_wishlist', 'off' );
 		return 'on' === $multiple_wishlist ? true : false;
 	}

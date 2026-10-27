@@ -129,11 +129,11 @@ class WPMOZO_Wishlist_Shortcodes {
 	 * @access   private
 	 */
 	private function empty_cta_url() {
-		$target = wpmozo_wishlist()->get_single_option( 'empty_wishlist_cta_link', 'shop' );
+		$target = wpmozo_wishlist()->get_single_option( 'empty_wishlist_cta_link' );
 		$url    = '';
 
 		if ( 'custom' === $target ) {
-			$url = wpmozo_wishlist()->get_single_option( 'empty_wishlist_cta_url', '' );
+			$url = wpmozo_wishlist()->get_single_option( 'empty_wishlist_cta_url' );
 		} elseif ( is_numeric( $target ) ) {
 			$url = get_permalink( absint( $target ) );
 		}

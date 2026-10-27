@@ -22,7 +22,7 @@ https://github.com/kallookoo/wp-color-picker-alpha
 
 twbsPagination
 --------------
-- File Location: /admin/assets/js/twbsPagination.min.js, /public/assets/js/twbsPagination.min.js
+- File Location: /public/assets/js/twbsPagination.min.js
 - License: Apache
 - License URI: http://www.apache.org/licenses/LICENSE-2.0
 

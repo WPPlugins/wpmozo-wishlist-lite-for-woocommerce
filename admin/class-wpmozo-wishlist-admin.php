@@ -38,15 +38,6 @@ class WPMOZO_Wishlist_Admin {
      */
 	protected $plugin_option;
 
-    /**
-     * Setting page title.
-     *
-     * @since 	 1.0.0
-     * @access 	 private
-     * @var 	 string
-     */
-    protected $page_title;
-
 	/**
      * Settings Class Object.
      *
@@ -82,6 +73,15 @@ class WPMOZO_Wishlist_Admin {
 	protected $insights_hook = '';
 
 	/**
+	 * The list table for the Insights view being shown, built on the screen's
+	 * load hook.
+	 *
+	 * @since    2.0.1
+	 * @var      WPMOZO_Wishlist_List_Table|null
+	 */
+	protected $insights_table = null;
+
+	/**
 	 * Initialize the class and set its properties.
 	 *
 	 * @since    1.0.0
@@ -89,7 +89,6 @@ class WPMOZO_Wishlist_Admin {
 	 * @param    string    $version  		The version of this plugin.
 	 */
 	public function __construct( $wpmozo_wishlist, $plugin_settings ) {
-		$this->page_title				= esc_html__( 'WPMozo Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' );
 		$this->settings_page 			= 'wpmozo_wishlist'; // WooCommerce settings tab id
 
         $this->plugin_name 				= $wpmozo_wishlist->get_plugin_name();
@@ -291,6 +290,7 @@ class WPMOZO_Wishlist_Admin {
 			$this->insights_slug,
 			array( $this, 'render_insights_page' )
 		);
+		add_action( 'load-' . $this->insights_hook, array( $this, 'load_insights_page' ) );
 	}
 
 	/**
@@ -305,68 +305,138 @@ class WPMOZO_Wishlist_Admin {
 	}
 
 	/**
-	 * Render the Insights panel: a tabbed shell whose tabs come from a filter, so
-	 * Pro can add its Wishlists browser beside the core Popular report.
+	 * The Insights tabs, id => label. Pro puts its Wishlists browser first.
+	 *
+	 * @since    2.0.1
+	 * @return   array
+	 */
+	protected function insights_tabs() {
+		return array(
+			'popular' => esc_html__( 'Popular Products', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		);
+	}
+
+	/**
+	 * @since    2.0.1
+	 * @return   string
+	 */
+	protected function current_insights_tab() {
+		$tabs = $this->insights_tabs();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		return isset( $tabs[ $tab ] ) ? $tab : (string) key( $tabs );
+	}
+
+	/**
+	 * The list table for an Insights tab. Pro adds its own tab and the pages
+	 * drilled into from a row, so it overrides this and falls back to it.
+	 *
+	 * @since    2.0.1
+	 * @param    string    $tab
+	 * @return   WPMOZO_Wishlist_List_Table|null
+	 */
+	protected function insights_list_table( $tab ) {
+		if ( 'popular' === $tab ) {
+			return new WPMOZO_Wishlist_Popular_List_Table( array( 'page' => $this->insights_slug, 'tab' => $tab ) );
+		}
+		return null;
+	}
+
+	/**
+	 * Build the current Insights view before the page is drawn: run any row or
+	 * bulk action (and redirect), register the rows-per-page Screen Option, and
+	 * query the rows.
+	 *
+	 * @since    2.0.1
+	 */
+	public function load_insights_page() {
+		require_once plugin_dir_path( __FILE__ ) . 'class-wpmozo-wishlist-list-table.php';
+		require_once plugin_dir_path( __FILE__ ) . 'class-wpmozo-wishlist-popular-list-table.php';
+
+		$this->insights_table = $this->insights_list_table( $this->current_insights_tab() );
+		if ( ! $this->insights_table ) {
+			return;
+		}
+
+		$redirect = $this->insights_table->process_action();
+		// A search or page change submits the bulk form too, nonce and all; keep
+		// that out of the URL the way the core list screens do.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( '' === $redirect && ! empty( $_GET['_wp_http_referer'] ) ) {
+			$redirect = $this->insights_table->done_url();
+		}
+		if ( '' !== $redirect ) {
+			wp_safe_redirect( $redirect );
+			exit;
+		}
+
+		add_screen_option( 'per_page', array(
+			'default' => 20,
+			'option'  => WPMOZO_Wishlist_List_Table::PER_PAGE_OPTION,
+		) );
+		$this->insights_table->prepare_items();
+	}
+
+	/**
+	 * Keep the rows-per-page Screen Option when it is saved.
+	 *
+	 * @since    2.0.1
+	 * @param    mixed     $screen_option    False, unless something else already took it.
+	 * @param    string    $option
+	 * @param    int       $value
+	 * @return   int
+	 */
+	public function save_insights_per_page( $screen_option, $option, $value ) {
+		return min( 999, max( 1, absint( $value ) ) );
+	}
+
+	/**
+	 * Draw the Insights screen: the screen's heading and tabs, or a drill-down's
+	 * own heading, then the current view's table.
 	 *
 	 * @since    2.0.0
 	 */
 	public function render_insights_page() {
-		$tabs = apply_filters( 'wpmozo_wishlist_insights_tabs', array(
-			'popular' => array(
-				'label'  => esc_html__( 'Popular Products', 'wpmozo-wishlist-lite-for-woocommerce' ),
-				'render' => array( $this, 'render_popular_section' ),
-			),
-		) );
+		$table   = $this->insights_table;
+		$heading = $table ? $table->heading() : null;
+		$notice  = $table ? $table->notice() : '';
 		?>
-		<div class="wpmozo_panel_wrapper">
-			<div class="wpmozo_panel_header">
-				<div class="wpmozo_panel_logo">
-					<?php //phpcs:ignore PluginCheck.CodeAnalysis.ImageFunctions.NonEnqueuedImage ?>
-					<img src="<?php echo esc_url( plugin_dir_url( __FILE__ ) . 'assets/images/wpmozo-logo.png' ); ?>" />
-				</div>
-				<h1 class="wpmozo_panel_title"><?php esc_html_e( 'Wishlist Insights', 'wpmozo-wishlist-lite-for-woocommerce' ); ?></h1>
-				<ul class="wpmozo_panel_menu">
+		<div class="wrap">
+			<?php if ( $heading ) { ?>
+				<h1 class="wp-heading-inline"><?php echo esc_html( $heading['title'] ); ?></h1>
+				<a href="<?php echo esc_url( $heading['back_url'] ); ?>" class="page-title-action"><?php echo esc_html( $heading['back_label'] ); ?></a>
+				<hr class="wp-header-end">
+				<?php if ( ! empty( $heading['summary'] ) ) { ?>
+					<p><?php echo esc_html( $heading['summary'] ); ?></p>
+				<?php } ?>
+			<?php } else { ?>
+				<h1 class="wp-heading-inline"><?php esc_html_e( 'Wishlist Insights', 'wpmozo-wishlist-lite-for-woocommerce' ); ?></h1>
+				<hr class="wp-header-end">
+				<nav class="nav-tab-wrapper wp-clearfix" aria-label="<?php esc_attr_e( 'Wishlist Insights', 'wpmozo-wishlist-lite-for-woocommerce' ); ?>">
 					<?php
-					$active = ' wpmozo_panel_active_menu_item';
-					foreach ( $tabs as $id => $tab ) {
+					$current = $this->current_insights_tab();
+					foreach ( $this->insights_tabs() as $id => $label ) {
 						printf(
-							'<li class="wpmozo_panel_menu_item%1$s" data-href="#wpmozo_panel_%2$s_section">%3$s</li>',
-							esc_attr( $active ),
-							esc_attr( $id ),
-							esc_html( $tab['label'] )
+							'<a href="%1$s" class="nav-tab%2$s"%3$s>%4$s</a>',
+							esc_url( add_query_arg( array( 'page' => $this->insights_slug, 'tab' => $id ), admin_url( 'admin.php' ) ) ),
+							$current === $id ? ' nav-tab-active' : '',
+							$current === $id ? ' aria-current="page"' : '',
+							esc_html( $label )
 						);
-						$active = '';
 					}
 					?>
-				</ul>
-			</div>
-			<div class="wpmozo_panel_section_wrapper">
-				<?php
-				$active = ' wpmozo_panel_active_section';
-				foreach ( $tabs as $id => $tab ) {
-					echo '<div id="wpmozo_panel_' . esc_attr( $id ) . '_section" class="wpmozo_panel_section' . esc_attr( $active ) . '">';
-					if ( isset( $tab['render'] ) && is_callable( $tab['render'] ) ) {
-						call_user_func( $tab['render'] );
-					}
-					echo '</div>';
-					$active = '';
-				}
-				?>
-				<div class="wpmozo_panel_ajax_processor wpmozo_panel_loader">
-					<div class="wpmozo_panel_processor"></div>
-				</div>
-			</div>
+				</nav>
+			<?php } ?>
+			<?php if ( '' !== $notice ) { ?>
+				<div class="notice notice-success is-dismissible"><p><?php echo esc_html( $notice ); ?></p></div>
+			<?php } ?>
+			<?php
+			if ( $table ) {
+				$table->render();
+			}
+			?>
 		</div>
 		<?php
-	}
-
-	/**
-	 * The Popular Products tab body.
-	 *
-	 * @since    2.0.0
-	 */
-	public function render_popular_section() {
-		include plugin_dir_path( __FILE__ ) . 'partials/popular.php';
 	}
 
 	/**
@@ -377,8 +447,7 @@ class WPMOZO_Wishlist_Admin {
 	public function enqueue_styles( $hook_suffix ) {
 		if ( $this->is_settings_screen( $hook_suffix ) || $this->is_insights_screen( $hook_suffix ) ) {
 			$css = plugin_dir_path( __FILE__ ) . 'assets/css/admin.min.css';
-			wp_enqueue_style( 'wp-color-picker' );
-			wp_enqueue_style( $this->plugin_name, plugin_dir_url( __FILE__ ) . 'assets/css/admin.min.css', array(), file_exists( $css ) ? filemtime( $css ) : $this->plugin_version );
+			wp_enqueue_style( $this->plugin_name, plugin_dir_url( __FILE__ ) . 'assets/css/admin.min.css', $this->is_settings_screen( $hook_suffix ) ? array( 'wp-color-picker' ) : array(), file_exists( $css ) ? filemtime( $css ) : $this->plugin_version );
 		}
 	}
 
@@ -388,18 +457,22 @@ class WPMOZO_Wishlist_Admin {
 	 * @since    1.0.0
 	 */
 	public function enqueue_scripts( $hook_suffix ) {
-		if ( $this->is_settings_screen( $hook_suffix ) || $this->is_insights_screen( $hook_suffix ) ) {
-			$nonce = wp_create_nonce( $this->plugin_name . '-admin-nonce' );
-			$admin_js = plugin_dir_path( __FILE__ ) . 'assets/js/admin.min.js';
-			wp_register_script( 'twbsPagination', plugin_dir_url( __FILE__ ) . 'assets/js/twbsPagination.min.js', array(), '1.4.2', true );
+		$settings = $this->is_settings_screen( $hook_suffix );
+		if ( ! $settings && ! $this->is_insights_screen( $hook_suffix ) ) {
+			return;
+		}
+
+		$admin_js = plugin_dir_path( __FILE__ ) . 'assets/js/admin.min.js';
+		$deps     = array( 'jquery' );
+		if ( $settings ) {
 			// Namespaced handle on purpose: Divi registers a generic 'wp-color-picker-alpha' on init,
 			// and enqueueing an already-registered handle keeps the first src, so ours never loaded and
 			// the fields fell back to Divi's 1.x build — no alpha slider, no clear button.
 			$alpha_handle = $this->plugin_name . '-color-picker-alpha';
 			wp_enqueue_script( $alpha_handle, plugin_dir_url( __FILE__ ) . 'assets/js/alphaColorPicker.min.js', array( 'jquery', 'wp-color-picker' ), $this->plugin_version, false );
-			wp_enqueue_script( $this->plugin_name . '-admin', plugin_dir_url( __FILE__ ) . 'assets/js/admin.min.js', array( 'jquery', $alpha_handle, 'twbsPagination' ), file_exists( $admin_js ) ? filemtime( $admin_js ) : $this->plugin_version, false );
-			wp_localize_script( $this->plugin_name . '-admin', 'wpmozo_wishlist_lite_admin', array( 'ajaxurl' => admin_url( 'admin-ajax.php' ), 'ajaxnonce' => $nonce ) );
+			$deps[] = $alpha_handle;
 		}
+		wp_enqueue_script( $this->plugin_name . '-admin', plugin_dir_url( __FILE__ ) . 'assets/js/admin.min.js', $deps, file_exists( $admin_js ) ? filemtime( $admin_js ) : $this->plugin_version, false );
 	}
 
 	/**
@@ -428,154 +501,84 @@ class WPMOZO_Wishlist_Admin {
 	}
 
 	/**
-	 * Display settings in the admin area.
+	 * Who may save the settings tab. WooCommerce already requires
+	 * manage_woocommerce to submit it; Pro narrows this to administrators.
 	 *
-	 * @since    1.0.0
+	 * @since    2.0.1
+	 * @return   bool
 	 */
-	public function plugin_settings() {
-	?>
-        <div class="wpmozo_panel_wrapper">
-        	<div class="wpmozo_panel_header">
-        		<div class="wpmozo_panel_logo">
-        			<?php //phpcs:ignore PluginCheck.CodeAnalysis.ImageFunctions.NonEnqueuedImage ?>
-        			<img src="<?php echo esc_url( plugin_dir_url( __FILE__ ) . 'assets/images/wpmozo-logo.png' ); ?>" />
-        		</div>
-        		<h1 class="wpmozo_panel_title"><?php echo esc_html( $this->page_title ) ?></h1>
-        		<ul class="wpmozo_panel_menu">
-        			<li class="wpmozo_panel_menu_item wpmozo_panel_active_menu_item" data-href="#wpmozo_panel_settings_section"><?php esc_html_e( 'Settings', 'wpmozo-wishlist-lite-for-woocommerce' ); ?></li>
-        			<li class="wpmozo_panel_menu_item" data-href="#wpmozo_panel_styling_section"><?php esc_html_e( 'Styles', 'wpmozo-wishlist-lite-for-woocommerce' ); ?></li>
-        			<?php
-        			// Extra panel tabs (Pro adds its License tab). Same markup, so the
-        			// built-in tab-switching JS drives them with no extra script.
-        			do_action( 'wpmozo_wishlist_settings_tabs' );
-        			?>
-        		</ul>
-        	</div>
-        	<div class="wpmozo_panel_section_wrapper" >
-        		<?php include_once plugin_dir_path( __FILE__ ) . 'partials/admin-display.php'; ?>
-        		<div class="wpmozo_panel_ajax_processor wpmozo_panel_loader">
-        			<div class="wpmozo_panel_processor"></div>
-        		</div>
-        	</div>
-        </div>
-        <?php // The panel wrapper floats; with the save button auto-hidden nothing
-              // follows it in flow, so clear the float or WooCommerce's settings
-              // footer rides up over the panel. ?>
-        <div class="wpmozo_panel_clearfix"></div>
-    <?php
+	public function can_save_settings() {
+		return current_user_can( 'manage_woocommerce' );
 	}
 
 	/**
-	 * Save settings in the database.
+	 * Render one sub-tab of the settings tab inside WooCommerce's settings form.
 	 *
-	 * @since    1.0.0
+	 * @since    2.0.1
+	 * @param    string    $section    Sub-tab key.
 	 */
-	public function save_options() {
-		$nonce = $this->plugin_name . '-admin-nonce';
-		check_ajax_referer( $nonce, 'security', true );
+	public function render_settings_section( $section ) {
+		// Pro's License sub-tab activates through its own buttons, and a user who
+		// can't save shouldn't be offered the button.
+		if ( ! $this->can_save_settings() || ! $this->settings->saveable_fields( $section ) ) {
+			$GLOBALS['hide_save_button'] = true; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WooCommerce's global.
+		}
+		$this->settings->register_field_types();
+		WC_Admin_Settings::output_fields( $this->settings->wc_fields( $section ) );
+	}
 
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		$options 		= isset( $_POST['options'] ) ? $_POST['options'] : array();
-		$plugin_option 	= get_option( $this->plugin_option, array() );
-		$defaults 		= $this->settings->saveable_defaults();
-
-		if ( is_array( $options ) && ! empty( $options ) ) {
-			foreach( $options as $option ){
-	            $name   = sanitize_text_field( $option['name'] );
-	            $value  = sanitize_text_field( $option['value'] );
-
-	            // Store real customisations only. An empty value, or one still equal
-	            // to the field default, is left unstored so the default (and its
-	            // translation) is supplied at read time instead of being frozen here.
-	            $is_default = array_key_exists( $name, $defaults ) && $value === sanitize_text_field( $defaults[ $name ] );
-	            if ( '' === $value || $is_default ) {
-	                unset( $plugin_option[ $name ] );
-	            } else {
-	                $plugin_option[ $name ] = $value;
-	            }
-	        }
+	/**
+	 * Save one sub-tab of the settings tab.
+	 *
+	 * Runs inside WooCommerce's own save, which has already checked the
+	 * woocommerce-settings nonce and manage_woocommerce.
+	 *
+	 * @since    2.0.1
+	 * @param    string    $section    Sub-tab key.
+	 */
+	public function save_settings_section( $section ) {
+		if ( ! $this->can_save_settings() ) {
+			return;
 		}
 
-        update_option( $this->plugin_option, $plugin_option );
-       	echo 'success';
-        exit;
-	}
+		$stored = get_option( $this->plugin_option, array() );
+		$stored = is_array( $stored ) ? $stored : array();
 
-	/**
-	 * Pagination action to get popular products
-	 *
-	 * @since     1.1.0
-	 */
-	public function get_popular_products() {
-		$nonce = $this->plugin_name . '-admin-nonce';
-		check_ajax_referer( $nonce, 'nonce', true );
-
-		$result = array(
-			'success' => false
-		);
-
-		if ( isset( $_POST['product_search'], $_POST['product_sort_order'], $_POST['products_per_page'] ) ) {
-			$search_term 	= sanitize_text_field( wp_unslash( $_POST['product_search'] ) );
-			$sort_order 	= sanitize_text_field( wp_unslash( $_POST['product_sort_order'] ) );
-			$page 			= ! empty( $_POST['page'] ) ? absint( wp_unslash( $_POST['page'] ) ) : '1';
-			$limit 			= absint( wp_unslash( $_POST['products_per_page'] ) );
-			$offset 		= $page > 1 ? absint( ( $page - 1 ) * $limit ) : 0;
-
-			$args = array(
-				'limit' => $limit,
-				'offset' => $offset,
-				'search_term' => $search_term,
-				'order' => $sort_order
-			);
-
-			$popular_products 	= wpmozo_wishlist()->get( 'popular_products', $args );
-			$total_products 	= wpmozo_wishlist()->get( 'products_count', $args );
-			$total_pages 		= $total_products > 1 ? intval( ceil( $total_products / $limit ) ) : 1;
-
-			if ( $popular_products && ! is_null( $popular_products ) ) {
-				ob_start();
-				foreach( $popular_products as $popular_product ) {
-					if ( FALSE !== get_post_status( $popular_product['product_id'] ) ) {
-						?>
-						<div class="wpmozo_panel_popular_product">
-							<span class="wpmozo_panel_product_image">
-								<a href="<?php echo esc_url( get_permalink( $popular_product['product_id'] ) ); ?>">
-									<?php echo wp_kses_post( get_the_post_thumbnail( $popular_product['product_id'], 'thumbnail' ) ); ?>
-								</a>
-							</span>
-							<span class="wpmozo_panel_product_name">
-								<a href="<?php echo esc_url( get_permalink( $popular_product['product_id'] ) ); ?>">
-									<?php
-										if ( ! empty( $popular_product['product_name'] ) ) {
-											echo esc_html( $popular_product['product_name'] );
-										} else {
-											echo esc_html( get_the_title( $popular_product['product_id'] ) );
-										}
-									?>
-								</a>
-							</span>
-							<span class="wpmozo_panel_product_stock_status">
-								<?php
-								$wpmozo_product = wc_get_product( $popular_product['product_id'] );
-								echo wpmozo_wishlist()->is_product_in_stock( $wpmozo_product ) ? '<span class="wpmozo_panel_product_in_stock">In stock</span>' : '<span class="wpmozo_panel_product_out_of_stock">Out of stock</span>';
-								?>
-							</span>
-							<span class="wpmozo_panel_product_wishlist_count"><?php echo intval( $popular_product['wishlist_count'] ); ?></span>
-							<span class="wpmozo_panel_popular_product_actions">
-								<a href="<?php echo esc_url( get_edit_post_link( $popular_product['product_id'] ) ); ?>" class="wpmozo_panel_edit_product" target="_blank" title="Edit Product"><span class="dashicons dashicons-edit"></span></a>
-								<a href="<?php echo esc_url( get_permalink( $popular_product['product_id'] ) ); ?>" class="wpmozo_panel_view_product" target="_blank"><span class="dashicons dashicons-visibility" title="View Product"></span></a>
-							</span>
-						</div>
-						<?php
-					}
+		// phpcs:disable WordPress.Security.NonceVerification.Missing
+		foreach ( $this->settings->saveable_fields( $section ) as $name => $field ) {
+			if ( 'toggle' === $field['type'] ) {
+				// An unticked checkbox isn't posted at all.
+				$value = isset( $_POST[ $name ] ) ? 'on' : 'off';
+			} elseif ( 'fontsizeslider' === $field['type'] && isset( $_POST[ $name ], $_POST[ $name . '_unit' ] ) ) {
+				// The size and its unit post separately; the option holds them joined.
+				$number = sanitize_text_field( wp_unslash( $_POST[ $name ] ) );
+				$unit   = sanitize_text_field( wp_unslash( $_POST[ $name . '_unit' ] ) );
+				if ( '' !== $number && ( ! is_numeric( $number ) || ! in_array( $unit, WPMOZO_Wishlist_Settings::font_size_units(), true ) ) ) {
+					continue;
 				}
-				$products = ob_get_clean();
-				$result['success'] = true;
-				$result['products'] = $products;
-				$result['total_pages'] = $total_pages;
+				$value = '' === $number ? '' : ( $number + 0 ) . $unit;
+			} elseif ( isset( $_POST[ $name ] ) ) {
+				$value = sanitize_text_field( wp_unslash( $_POST[ $name ] ) );
+			} else {
+				continue;
+			}
+
+			if ( in_array( $field['type'], array( 'dropdown', 'radiobuttons' ), true ) && ! array_key_exists( $value, $field['options'] ) ) {
+				continue;
+			}
+
+			// Store real customisations only. An empty value, or one still equal to
+			// the field default, is left unstored so the default (and its
+			// translation) is supplied at read time instead of being frozen here.
+			if ( '' === $value || sanitize_text_field( $field['default'] ) === $value ) {
+				unset( $stored[ $name ] );
+			} else {
+				$stored[ $name ] = $value;
 			}
 		}
-		wp_send_json( $result );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		update_option( $this->plugin_option, $stored );
 	}
 
 }

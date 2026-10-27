@@ -243,7 +243,7 @@ class WPMOZO_Wishlist_Public {
 	 * @return    string
 	 */
 	protected function price_drop_badge( $wishlisted_product, $_product ) {
-		if ( 'on' !== wpmozo_wishlist()->get_single_option( 'enable_price_drop_badge', 'on' ) ) {
+		if ( 'on' !== wpmozo_wishlist()->get_single_option( 'enable_price_drop_badge' ) ) {
 			return '';
 		}
 
@@ -257,7 +257,7 @@ class WPMOZO_Wishlist_Public {
 			return '';
 		}
 
-		$badge_label = wpmozo_wishlist()->get_single_option( 'price_drop_badge_text', __( 'Price drop by', 'wpmozo-wishlist-lite-for-woocommerce' ) );
+		$badge_label = wpmozo_wishlist()->get_single_option( 'price_drop_badge_text' );
 		$drop_arrow   = '<svg class="wpmozo_price_drop_arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v13M6 12l6 6 6-6"/></svg>';
 
 		return sprintf(
@@ -502,11 +502,11 @@ class WPMOZO_Wishlist_Public {
 			}
 		}
 
-		$wishlist_button_position_loop = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_loop', 'after_thumbnail' );
+		$wishlist_button_position_loop = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_loop' );
 		$wishlist_button_position_loop = apply_filters( 'wpmozo_wishlist_button_position_loop', $wishlist_button_position_loop );
 
 		if ( 'after_thumbnail' === $wishlist_button_position_loop ) {
-			$wishlist_button_image_position_loop = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_on_image_loop', 'top_right' );
+			$wishlist_button_image_position_loop = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_on_image_loop' );
 			if ( 'top_left' === $wishlist_button_image_position_loop ) {
 				$style = '.woocommerce-page .product .wpmozo_wishlist_button_on_image, .wpmozo_wishlist_enabled .wpmozo_wishlist_button_on_image {
 					right: unset !important;
@@ -563,11 +563,11 @@ class WPMOZO_Wishlist_Public {
 		array_push( $classes, 'wpmozo_wishlist_enabled' );
 
 		if ( is_singular( 'product' ) ) {
-        	$button_position = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_single', 'after_add_to_cart' );
+        	$button_position = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_single' );
         	array_push( $classes, 'wpmozo_wishlist_button_' . $button_position  );
         }
 
-        if ( 'on' === wpmozo_wishlist()->get_single_option( 'remove_from_wishlist', 'off' ) ) {
+        if ( 'on' === wpmozo_wishlist()->get_single_option( 'remove_from_wishlist' ) ) {
 			array_push( $classes, 'wpmozo_wishlist_secondary_click_enabled' );
 		}
 
@@ -603,7 +603,7 @@ class WPMOZO_Wishlist_Public {
     	}
 
     	if ( $product ) {
-    		$wishlist_button_position_single = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_single', 'after_add_to_cart' );
+    		$wishlist_button_position_single = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_single' );
 			$wishlist_button_position_single = apply_filters( 'wpmozo_wishlist_button_position_single', $wishlist_button_position_single );
 
 			switch ( $wishlist_button_position_single ) {
@@ -645,7 +645,7 @@ class WPMOZO_Wishlist_Public {
 	 */
 	public function add_wishlist_button_for_loop() {
 		
-		$wishlist_button_position_loop = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_loop', 'after_thumbnail' );
+		$wishlist_button_position_loop = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_loop' );
 		$wishlist_button_position_loop = apply_filters( 'wpmozo_wishlist_button_position_loop', $wishlist_button_position_loop );
 
 
@@ -827,7 +827,7 @@ class WPMOZO_Wishlist_Public {
 		array_push( $classes, 'wpmozo_add_to_wishlist_button' );
 
 		if ( $loop ) {
-			$wishlist_button_position_loop = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_loop', 'after_thumbnail' );
+			$wishlist_button_position_loop = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_loop' );
 			$wishlist_button_position_loop = apply_filters( 'wpmozo_wishlist_button_position_loop', $wishlist_button_position_loop );
 			if ( 'after_thumbnail' === $wishlist_button_position_loop && ! is_cart() ) {
 				array_push( $classes, 'wpmozo_wishlist_button_on_image' );
@@ -858,7 +858,7 @@ class WPMOZO_Wishlist_Public {
 		$wishlist_text  = sprintf(
 			// translators: %s: Add to Wishlist Custom Text
 			esc_html__( '%s', 'wpmozo-wishlist-lite-for-woocommerce' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings
-			wpmozo_wishlist()->get_single_option( 'add_to_wishlist_text', esc_html__( 'Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+			wpmozo_wishlist()->get_single_option( 'add_to_wishlist_text' )
 		);
 
 		$wishlist_text  = apply_filters( 'wpmozo_add_to_wishlist_text', $wishlist_text );
@@ -866,15 +866,14 @@ class WPMOZO_Wishlist_Public {
 
 		$loop 			= '' === $loop ? true : (bool) $loop;
 		$hook 			= $loop ? 'loop' : 'single';
-		$default_type   = $loop ? 'icon' : 'text_icon';
 
-		$button_type 	= wpmozo_wishlist()->get_single_option( "wishlist_button_type_{$hook}", $default_type );
+		$button_type 	= wpmozo_wishlist()->get_single_option( "wishlist_button_type_{$hook}" );
 		$button_type 	= apply_filters( "wpmozo_wishlist_button_type_{$hook}", $button_type );
 
 		// The cart row is rendered through the loop path but has a control of its own,
 		// since a cart line has less room than a product tile.
 		if ( is_cart() ) {
-			$button_type = wpmozo_wishlist()->get_single_option( 'wishlist_button_type_cart', 'icon' );
+			$button_type = wpmozo_wishlist()->get_single_option( 'wishlist_button_type_cart' );
 			$button_type = apply_filters( 'wpmozo_wishlist_button_type_cart', $button_type );
 		}
 
@@ -902,7 +901,7 @@ class WPMOZO_Wishlist_Public {
 			$wishlist_text = sprintf(
 				// translators: %s: Move to Wishlist Custom Text
 				esc_html__( '%s', 'wpmozo-wishlist-lite-for-woocommerce' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings
-				wpmozo_wishlist()->get_single_option( 'move_to_wishlist_text', esc_html__( 'Move to Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+				wpmozo_wishlist()->get_single_option( 'move_to_wishlist_text' )
 			);
 			$title_text = $wishlist_text;
 			array_push( $classes, 'wpmozo_move_to_wishlist_button' );
@@ -916,7 +915,7 @@ class WPMOZO_Wishlist_Public {
 
 		$show_wishlisted = true;
 
-		if ( 'on' === wpmozo_wishlist()->get_single_option( 'enable_wishlist_on_login', 'on' ) && ! is_user_logged_in() ) {
+		if ( 'on' === wpmozo_wishlist()->get_single_option( 'enable_wishlist_on_login' ) && ! is_user_logged_in() ) {
 			$show_wishlisted = false;
 		}
 
@@ -924,14 +923,14 @@ class WPMOZO_Wishlist_Public {
 			$wishlist_text = sprintf(
 				// translators: %s: Wishlisted Custom Text
 				esc_html__( '%s', 'wpmozo-wishlist-lite-for-woocommerce' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings
-				wpmozo_wishlist()->get_single_option( 'added_to_wishlist_text', esc_html__( 'Wishlisted', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+				wpmozo_wishlist()->get_single_option( 'added_to_wishlist_text' )
 			);
 			
 			array_push( $classes, 'wpmozo_wishlisted' );
 			$title_text = $wishlist_text;
 
-			if ( 'on' === wpmozo_wishlist()->get_single_option( 'remove_from_wishlist', 'off' ) ) {
-				$title_text = wpmozo_wishlist()->get_single_option( 'remove_from_wishlist_text',  esc_html__( 'Remove from Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) );
+			if ( 'on' === wpmozo_wishlist()->get_single_option( 'remove_from_wishlist' ) ) {
+				$title_text = wpmozo_wishlist()->get_single_option( 'remove_from_wishlist_text' );
 			}
 
 			if ( 'icon' === $button_type ) {
@@ -958,7 +957,7 @@ class WPMOZO_Wishlist_Public {
 			'wishlist_id'     => absint( $wishlist_id ),
 		);
 
-		if ( $is_wishlisted && 'on' === wpmozo_wishlist()->get_single_option( 'remove_from_wishlist', 'off' ) ) {
+		if ( $is_wishlisted && 'on' === wpmozo_wishlist()->get_single_option( 'remove_from_wishlist' ) ) {
 			unset( $query_args['wishlist_id'] );
 		}
 
@@ -1054,7 +1053,7 @@ class WPMOZO_Wishlist_Public {
 	 * @return    string
 	 */
 	protected function cart_button_position() {
-		$position = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_cart', 'after_remove' );
+		$position = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_cart' );
 
 		return apply_filters( 'wpmozo_wishlist_button_position_cart', $position );
 	}
@@ -1125,7 +1124,7 @@ class WPMOZO_Wishlist_Public {
         	);
         }
 
-		if ( 'on' === wpmozo_wishlist()->get_single_option( 'enable_wishlist_on_login', 'on' ) && ! is_user_logged_in() ) {
+		if ( 'on' === wpmozo_wishlist()->get_single_option( 'enable_wishlist_on_login' ) && ! is_user_logged_in() ) {
 			wp_send_json(
         		array(
 	        		'success' 		=> false,
@@ -1190,7 +1189,7 @@ class WPMOZO_Wishlist_Public {
 				$wishlist_text = sprintf(
 					// translators: %s: Wishlisted Custom Text
 					esc_html__( '%s', 'wpmozo-wishlist-lite-for-woocommerce' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings
-					wpmozo_wishlist()->get_single_option( 'added_to_wishlist_text', esc_html__( 'Wishlisted', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+					wpmozo_wishlist()->get_single_option( 'added_to_wishlist_text' )
 				);
 
 				$wishlisted_title_text = $wishlist_text;
@@ -1205,13 +1204,13 @@ class WPMOZO_Wishlist_Public {
 				
 				$result = array(
 					'success' 				=> true,
-					'notification'   		=> $this->notification( wpmozo_wishlist()->get_single_option( 'added_to_wishlist_notification_text', 'Item Wishlisted' ), $product_id ),
+					'notification'   		=> $this->notification( wpmozo_wishlist()->get_single_option( 'added_to_wishlist_notification_text' ), $product_id ),
 					'wishlisted_text'		=> $wishlist_text,
 					'wishlisted_title_text' => $wishlisted_title_text
 				);
 
-				if ( 'on' === wpmozo_wishlist()->get_single_option( 'remove_from_wishlist', 'off' ) ) {
-					$result['remove_from_wishlist_title_text'] = wpmozo_wishlist()->get_single_option( 'remove_from_wishlist_text',  esc_html__( 'Remove from Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) );
+				if ( 'on' === wpmozo_wishlist()->get_single_option( 'remove_from_wishlist' ) ) {
+					$result['remove_from_wishlist_title_text'] = wpmozo_wishlist()->get_single_option( 'remove_from_wishlist_text' );
 				}
 
 				if ( $move_to_wishlist ) {
@@ -1224,7 +1223,7 @@ class WPMOZO_Wishlist_Public {
 			$wishlist_text = sprintf(
 				// translators: %s: Wishlisted Custom Text
 				esc_html__( '%s', 'wpmozo-wishlist-lite-for-woocommerce' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings
-				wpmozo_wishlist()->get_single_option( 'added_to_wishlist_text', esc_html__( 'Wishlisted', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+				wpmozo_wishlist()->get_single_option( 'added_to_wishlist_text' )
 			);
 
 			$wishlisted_title_text = $wishlist_text;
@@ -1239,14 +1238,14 @@ class WPMOZO_Wishlist_Public {
 
 			$result = array(
 				'success' 				=> true,
-				'notification'   		=> $this->notification( wpmozo_wishlist()->get_single_option( 'already_in_wishlist_notification_text', esc_html__( 'Already in Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) ), $product_id ),
+				'notification'   		=> $this->notification( wpmozo_wishlist()->get_single_option( 'already_in_wishlist_notification_text' ), $product_id ),
 				'wishlisted_text'		=> $wishlist_text,
 				'wishlisted_title_text' => $wishlisted_title_text
 			);
 
 
-			if ( 'on' === wpmozo_wishlist()->get_single_option( 'remove_from_wishlist', 'off' ) ) {
-				$result['remove_from_wishlist_title_text'] = wpmozo_wishlist()->get_single_option( 'remove_from_wishlist_text',  esc_html__( 'Remove from Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) );
+			if ( 'on' === wpmozo_wishlist()->get_single_option( 'remove_from_wishlist' ) ) {
+				$result['remove_from_wishlist_title_text'] = wpmozo_wishlist()->get_single_option( 'remove_from_wishlist_text' );
 			}
 
 			if ( $move_to_wishlist ) {
@@ -1331,6 +1330,7 @@ class WPMOZO_Wishlist_Public {
 	 * @return    int    Number of wishlists deleted.
 	 */
 	public function cleanup_expired_guest_wishlists() {
+		// Pro declares cookie_duration; without Pro it isn't a field, so the fallback applies.
 		$cookie_days = absint( wpmozo_wishlist()->get_single_option( 'cookie_duration', 30 ) );
 		$cookie_days = $cookie_days > 0 ? $cookie_days : 30;
 		$cutoff 	 = time() - ( ( $cookie_days + 1 ) * DAY_IN_SECONDS );
@@ -1665,7 +1665,7 @@ class WPMOZO_Wishlist_Public {
 			$wishlist_text = sprintf(
 				// translators: %s: Add to Wishlist Custom Text
 				esc_html__( '%s', 'wpmozo-wishlist-lite-for-woocommerce' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings
-				wpmozo_wishlist()->get_single_option( 'add_to_wishlist_text', esc_html__( 'Wishlist', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+				wpmozo_wishlist()->get_single_option( 'add_to_wishlist_text' )
 			);
 
 			$wishlist_title_text = $wishlist_text;
@@ -1681,7 +1681,7 @@ class WPMOZO_Wishlist_Public {
 			wp_send_json(
         		array(
 	        		'success' 				=> true,
-	        		'notification' 			=> $this->notification( wpmozo_wishlist()->get_single_option( 'removed_from_wishlist_notification_text', esc_html__( 'Product removed from the wishlist.', 'wpmozo-wishlist-lite-for-woocommerce' ) ) ),
+	        		'notification' 			=> $this->notification( wpmozo_wishlist()->get_single_option( 'removed_from_wishlist_notification_text' ) ),
 	        		'wishlist_text' 		=> $wishlist_text,
 	        		'wishlist_title_text' 	=> $wishlist_title_text
 	        	)
@@ -1902,7 +1902,7 @@ class WPMOZO_Wishlist_Public {
 							<div class="wpmozo_wishlist_modal_content">
 								<div class="wpmozo_cookies_products_heading">
 									<?php
-										$heading = wpmozo_wishlist()->get_single_option( 'guest_wishlist_modal_heading', esc_html__( 'There are products which you might have wishlisted when you are not logged in. Would you like to link them to your account?', 'wpmozo-wishlist-lite-for-woocommerce' ) );
+										$heading = wpmozo_wishlist()->get_single_option( 'guest_wishlist_modal_heading' );
 										echo wp_kses_post(
 											apply_filters(
 												'wpmozo_non_logged_in_products_modal_heading',
@@ -2072,7 +2072,7 @@ class WPMOZO_Wishlist_Public {
 
 					$success = true;
 					$message = wp_kses_post(
-						wpmozo_wishlist()->get_single_option( 'guest_product_linked_successfully_message', esc_html__( 'Products linked to your wishlist successfully', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+						wpmozo_wishlist()->get_single_option( 'guest_product_linked_successfully_message' )
 					);
 
 					break;
@@ -2093,7 +2093,7 @@ class WPMOZO_Wishlist_Public {
 
 					$success = true;
 					$message = wp_kses_post(
-						wpmozo_wishlist()->get_single_option( 'guest_product_removed_successfully_message', esc_html__( 'Products removed from your wishlist successfully', 'wpmozo-wishlist-lite-for-woocommerce' ) )
+						wpmozo_wishlist()->get_single_option( 'guest_product_removed_successfully_message' )
 					);
 
 					break;

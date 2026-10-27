@@ -20,7 +20,7 @@ class WPMOZO_Wishlist_Woostify_Compatibility extends WPMOZO_Wishlist_Compatibili
 	 * @since 1.1.1
 	 */
 	public function run_compatibility() {
-		$wishlist_button_position_loop 	= wpmozo_wishlist()->get_single_option( 'wishlist_button_position_loop', 'after_thumbnail' );
+		$wishlist_button_position_loop 	= wpmozo_wishlist()->get_single_option( 'wishlist_button_position_loop' );
 		$wishlist_button_position_loop 	= apply_filters( 'wpmozo_wishlist_button_position_loop', $wishlist_button_position_loop );
 
 		$styles = array();

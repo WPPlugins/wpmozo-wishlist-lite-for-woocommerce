@@ -1,5 +1,5 @@
 <?php
-// Field definitions for the Styling tab. Rendered via WPMOZO_Wishlist_Settings::render_group().
+// Field definitions for the Styles sub-tab. Turned into WooCommerce settings fields by WPMOZO_Wishlist_Settings::wc_fields().
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 return array(

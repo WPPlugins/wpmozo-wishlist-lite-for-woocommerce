@@ -22,7 +22,7 @@ class WPMOZO_Wishlist_OceanWP_Compatibility extends WPMOZO_Wishlist_Compatibilit
 	 * @since 1.1.1
 	 */
 	public function run_compatibility() {
-		$wishlist_button_position_loop 	= wpmozo_wishlist()->get_single_option( 'wishlist_button_position_loop', 'after_thumbnail' );
+		$wishlist_button_position_loop 	= wpmozo_wishlist()->get_single_option( 'wishlist_button_position_loop' );
 		$wishlist_button_position_loop 	= apply_filters( 'wpmozo_wishlist_button_position_loop', $wishlist_button_position_loop );
 
 		$styles = array();
@@ -78,7 +78,7 @@ class WPMOZO_Wishlist_OceanWP_Compatibility extends WPMOZO_Wishlist_Compatibilit
     	}
 
     	if ( $product ) {
-    		$wishlist_button_position_single = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_single', 'after_add_to_cart' );
+    		$wishlist_button_position_single = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_single' );
 			$wishlist_button_position_single = apply_filters( 'wpmozo_wishlist_button_position_single', $wishlist_button_position_single );
 
 			switch ( $wishlist_button_position_single ) {

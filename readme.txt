@@ -3,13 +3,13 @@ Contributors: elicus
 Tags: woocommerce, wishlist, ecommerce, product wishlist, save for later
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 2.0.0
+Stable tag: 2.0.1
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires Plugins: woocommerce
 WC requires at least: 7.7.0
-WC tested up to: 11.0.1
+WC tested up to: 11.2.1
 
 Adds a wishlist to your WooCommerce store, letting customers save their favorite products, revisit them later, and add them to the cart.
 
@@ -20,23 +20,32 @@ Adds a wishlist to your WooCommerce store, letting customers save their favorite
 ### [Live Demo](https://wishlist.wpmozo.com/)
 
 ### Key Features
-1. Add to Wishlist Button: Display a customizable "Add to Wishlist" button on product pages, shop pages, or category pages. Choose from text, icon, or text + icon styles.
-2. Flexible Button Placement: Position the wishlist button before or after the "Add to Cart" button, or on the product image. 
-3. Wishlist Page: Create a dedicated wishlist page using a shortcode to display saved products in a clean, organized layout.
-4. Guest and Logged-in Users: Allow both guest and logged-in users to create wishlists, with an option to restrict to logged-in users only.
-5. AJAX Support: Add or remove products from the wishlist without reloading the page for a seamless user experience.
-6. Customizable Design: Style the wishlist button and page to match your theme without requiring coding.
-7. Responsive Design: Fully responsive, ensuring a smooth experience on desktop, tablet, and mobile devices.
-8. Shortcode: Developers can add the Wishlist button anywhere they want in a product loop using custom function or query builders. 
+1. Add to Wishlist Button: Display a customizable "Add to Wishlist" button on product pages and in the product loops of shop and category pages. Choose from text, icon, or text + icon styles.
+2. Flexible Button Placement: Position the wishlist button before or after the "Add to Cart" button, or on the product image in product loops.
+3. Wishlist Page: Show saved products on any page with the Wishlists block, which has column and gap controls, or the [wpmozo_wishlists] shortcode.
+4. Move to Wishlist from the Cart: Let customers move a cart item to their wishlist, with the button beside the remove icon or under the product name, shown as text, an icon, or both. Works on the classic cart page.
+5. Price Drop Badge: Highlight saved products whose price has dropped since they were added, with your own text, font size, and color.
+6. Undo on Remove: Customers can undo removing a product from their wishlist instead of answering a confirmation prompt.
+7. Guest and Logged-in Users: Allow both guest and logged-in users to create wishlists, with an option to restrict to logged-in users only. When a guest logs in, they can link the products they saved to their account.
+8. Empty Wishlist Link: Point the "Browse products" link on an empty wishlist to the shop, any page, or a custom URL.
+9. AJAX Support: Add or remove products from the wishlist without reloading the page for a seamless user experience.
+10. Wishlist Insights: See your most wishlisted products under WooCommerce > Wishlist Insights, with search, sortable columns, and pagination.
+11. Native WooCommerce Settings: Configure everything under WooCommerce > Settings > Wishlist, in General, Buttons, Texts, and Styles tabs built with WooCommerce's own fields.
+12. Customizable Design: Set the colors of the wishlist buttons, notifications, and price drop badge to match your theme without requiring coding.
+13. Responsive Design: Fully responsive, ensuring a smooth experience on desktop, tablet, and mobile devices.
+14. Shortcode: Developers can add the Wishlist button anywhere they want in a product loop using custom function or query builders.
 
 
 This plugin is ideal for WooCommerce store owners looking to increase customer loyalty, encourage return visits, and enhance the shopping experience without complex setup.
 
 ### Pro Features
 Upgrade to the [WPMozo Wishlist for WooCommerce](https://wpmozo.com/product/wpmozo-wishlist-for-woocommerce/) pro version for advanced features, including:
-1. Multiple wishlists per user.
-2. Analytics to track popular wishlist items.
-3. Admin can view users Wishlist and manage them.
+1. Multiple wishlists per customer, picked from a popup or a dropdown.
+2. Saving a specific product variation, with its own image, price, stock status, and attributes.
+3. Private or public wishlists, shared through WhatsApp, Facebook, X, email, or a link.
+4. A quantity for each item, Move to Cart, and bulk actions on the wishlist page.
+5. Tooltips and a choice of icons for the wishlist buttons.
+6. Every customer's wishlists in Wishlist Insights: search them by wishlist name or the customer's name or email, open a wishlist's products, see who added a product, and remove products or delete wishlists.
 
 ### Documentation and Support
 - Check out the [plugin documentation](https://wpmozo.com/documentation/wpmozo-wishlist-for-woocommerce/) for detailed usage instructions.
@@ -113,18 +122,22 @@ Always back up your website before applying updates. If you experience display i
 
 == Upgrade Notice ==
 
-* Initial release of the plugin.
+= 2.0.1 =
+Settings now use WooCommerce's own fields under WooCommerce > Settings > Wishlist, and Wishlist Insights is rebuilt on WordPress list tables. Your settings are kept. If you use WPMozo Wishlist (Pro), update it to 2.0.1 too.
 
 == Third Party Code Credits ==
 
 WP Color Picker Alpha
 ---------------------
-GPLv2, https://www.gnu.org/licenses/gpl-2.0.html
-https://github.com/kallookoo/wp-color-picker-alpha
+- Version: 3.0.2
+- File Location: /admin/assets/js/alphaColorPicker.min.js
+- License: GPLv2 or later
+- License URI: https://www.gnu.org/licenses/gpl-2.0.html
+- Source: https://github.com/kallookoo/wp-color-picker-alpha
 
 twbsPagination
 --------------
-- File Location: /admin/assets/js/twbsPagination.min.js, /public/assets/js/twbsPagination.min.js
+- File Location: /public/assets/js/twbsPagination.min.js
 - License: Apache
 - License URI: http://www.apache.org/licenses/LICENSE-2.0
 
@@ -140,6 +153,16 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 == Changelog ==
+
+2026-10-27 - Version 2.0.1
+* IMPROVEMENT: Organized the plugin settings into General, Buttons, Texts, and Styles sub-tabs under WooCommerce > Settings > Wishlist, in line with WooCommerce's native settings.
+* IMPROVEMENT: Settings are now saved using the native WooCommerce Save changes button, matching the rest of the WooCommerce settings screens.
+* IMPROVEMENT: Removed the custom header and background from the settings screen to match the native WooCommerce design.
+* IMPROVEMENT: The settings now use WooCommerce's own fields, with checkboxes in place of toggle switches, a number and unit in place of the font size slider, and WordPress's color picker, and drop the plugin's custom styling.
+* IMPROVEMENT: Rebuilt WooCommerce > Wishlist Insights with native WordPress list tables: search, sortable columns, pagination, and a rows-per-page Screen Option.
+* FIXED: Resolved an issue where settings text containing an apostrophe was saved with a backslash.
+* FIXED: Resolved an issue where the "Product removed from the wishlist" notification ended with a full stop that the settings screen didn't show.
+* FIXED: An unchanged setting now always uses the default shown on the settings screen, read from one place instead of repeated through the code.
 
 2026-08-31 - Version 2.0.0
 * ADDED: Price Drop Badge on the wishlist page to highlight products that have dropped in price since being saved, with customizable text, font size, text color, and an enable/disable option.
