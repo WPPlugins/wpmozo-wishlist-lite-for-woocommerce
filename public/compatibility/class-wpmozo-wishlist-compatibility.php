@@ -32,16 +32,13 @@ class WPMOZO_Wishlist_Compatibility {
 	public $wishlist_public;
 
 	/**
-	 * Handle suffix for the theme's inline compatibility styles.
+	 * The theme's compatibility CSS, waiting for the stylesheet to be registered.
 	 *
-	 * Themes override this to name their own handle; the default is the shared
-	 * woostify handle the earliest theme files were copied from.
-	 *
-	 * @since 	1.3.0
+	 * @since 	2.1.0
 	 * @access 	protected
-	 * @var 	string
+	 * @var 	array
 	 */
-	protected $inline_style_suffix = '-woostify-inline-styles';
+	protected $styles = array();
 
 	/**
 	 * Initialize the class and set its properties.
@@ -84,18 +81,30 @@ class WPMOZO_Wishlist_Compatibility {
 	}
 
 	/**
-	 * Register and print the theme's inline compatibility CSS.
+	 * Queue the theme's inline compatibility CSS.
+	 *
+	 * The theme files run on `wp`, before the frontend stylesheet is registered, so the
+	 * CSS waits for wp_enqueue_scripts and is then attached to that stylesheet. It
+	 * prints wherever the stylesheet does, and only there.
 	 *
 	 * @since    1.3.0
 	 * @param 	 array 	$styles
 	 */
 	public function add_compatibility_css( $styles ) {
-		if ( ! empty( $styles ) ) {
-			$styles = esc_html( implode( '', $styles ) );
-			$handle = $this->wishlist_public->plugin_name . $this->inline_style_suffix;
-			wp_register_style( $handle, false, array(), $this->wishlist_public->plugin_version );
-			wp_enqueue_style( $handle );
-			wp_add_inline_style( $handle, $styles );
+		if ( empty( $styles ) ) {
+			return;
 		}
+
+		$this->styles = array_merge( $this->styles, $styles );
+		add_action( 'wp_enqueue_scripts', array( $this, 'attach_compatibility_css' ), 20 );
+	}
+
+	/**
+	 * Attach the queued compatibility CSS to the frontend stylesheet.
+	 *
+	 * @since    2.1.0
+	 */
+	public function attach_compatibility_css() {
+		wp_add_inline_style( $this->wishlist_public->plugin_name . '-public', esc_html( implode( '', $this->styles ) ) );
 	}
 }

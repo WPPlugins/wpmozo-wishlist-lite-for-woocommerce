@@ -102,7 +102,10 @@
 				wishlistId  	= wpmozo_wishlist_lite_frontend.default_wishlist ? wpmozo_wishlist_lite_frontend.default_wishlist : 0,
 				wishlistName 	= 'My Wishlist',
 				wishlistPrivacy = 'private',
-				moveToWishlist  = $this.hasClass('wpmozo_move_to_wishlist_button') ? 'yes' : 'no';
+				moveToWishlist  = $this.hasClass('wpmozo_move_to_wishlist_button') ? 'yes' : 'no',
+				// Cart block rows carry their line's key; in the classic cart the button
+				// carries it itself, and closest() starts at the button.
+				cartItemKey 	= $this.closest('[data-cart-item-key]').attr('data-cart-item-key') || '';
 
 			if ( ( productId && 0 === productId ) || ! productId ) {
 				return false;
@@ -149,6 +152,7 @@
 						wishlist_id: wishlistId,
 						wishlist_name: wishlistName,
 						move_to_wishlist: moveToWishlist,
+						cart_item_key: cartItemKey,
 						privacy: wishlistPrivacy
 					},
 					success: function (response) {
@@ -279,6 +283,9 @@
 		// sitting in its own undo window came straight back.
 		let pendingRemoval = null;
 
+		// The countdown ring's animation in frontend.css runs for the same 6s.
+		const UNDO_SECONDS = 6;
+
 		// Every card on the page for these products. A page can carry more than one
 		// wishlist block, and the same product shows up in each of them.
 		function cardsFor( ids ) {
@@ -293,6 +300,7 @@
 
 			if ( batch ) {
 				clearTimeout( batch.timer );
+				clearInterval( batch.ticker );
 				batch.$bar.remove();
 				pendingRemoval = null;
 			}
@@ -319,6 +327,32 @@
 			}
 
 			return i18n.removed || 'Item removed from wishlist.';
+		}
+
+		function undoSecondsText( seconds ) {
+			let i18n = ( wpmozo_wishlist_lite_frontend.i18n || {} );
+
+			return ( i18n.seconds_left || '%d sec' ).replace( '%d', seconds );
+		}
+
+		// Back to a full ring and the full count, for a new bar or an extended window.
+		function restartUndoCountdown( batch ) {
+			let ring 		= batch.$bar.find('.wpmozo_wishlist_undo_ring').get(0),
+				$seconds 	= batch.$bar.find('.wpmozo_wishlist_undo_seconds'),
+				left 		= UNDO_SECONDS;
+
+			// Taking the animation off and forcing a layout before handing it back is
+			// what makes the browser run it again from the start.
+			ring.style.animation = 'none';
+			ring.getBoundingClientRect();
+			ring.style.animation = '';
+
+			$seconds.text( undoSecondsText( left ) );
+			clearInterval( batch.ticker );
+			batch.ticker = setInterval( function(){
+				left = Math.max( left - 1, 1 );
+				$seconds.text( undoSecondsText( left ) );
+			}, 1000 );
 		}
 
 		// Pull a paginated list back from the server so its page count and contents
@@ -512,11 +546,23 @@
 			cardsFor( [ $productId ] ).addClass('wpmozo_pending_removal').hide();
 
 			if ( ! pendingRemoval ) {
+				// The countdown stays out of the status region, or a screen reader would
+				// read every tick.
 				let i18n = ( wpmozo_wishlist_lite_frontend.i18n || {} ),
 					$undo = $(
 						'<div class="wpmozo_wishlist_undo_bar" role="status">' +
+							'<svg class="wpmozo_wishlist_undo_icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+								'<path d="M3.5 6h17M9 6V4.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V6M5.5 6l1 13.5A1.5 1.5 0 0 0 8 21h8a1.5 1.5 0 0 0 1.5-1.5l1-13.5M9.5 10v7M12 10v7M14.5 10v7"/>' +
+							'</svg>' +
 							'<span class="wpmozo_wishlist_undo_text"></span> ' +
 							'<button type="button" class="wpmozo_wishlist_undo_button"></button>' +
+							'<span class="wpmozo_wishlist_undo_countdown" aria-hidden="true">' +
+								'<svg viewBox="0 0 36 36" focusable="false">' +
+									'<circle class="wpmozo_wishlist_undo_track" cx="18" cy="18" r="15.9155"/>' +
+									'<circle class="wpmozo_wishlist_undo_ring" cx="18" cy="18" r="15.9155"/>' +
+								'</svg>' +
+								'<span class="wpmozo_wishlist_undo_seconds"></span>' +
+							'</span>' +
 						'</div>'
 					);
 
@@ -526,7 +572,7 @@
 				$('body').append( $undo );
 
 				// origin only decides which list may scroll when the redraw lands.
-				pendingRemoval = { ids: [], $bar: $undo, timer: null, origin: $product.closest('.wpmozo_wishlists').get(0) };
+				pendingRemoval = { ids: [], $bar: $undo, timer: null, ticker: null, origin: $product.closest('.wpmozo_wishlists').get(0) };
 			}
 
 			pendingRemoval.ids.push( $productId );
@@ -536,7 +582,8 @@
 			clearTimeout( pendingRemoval.timer );
 			pendingRemoval.timer = setTimeout( function(){
 				commitRemoval( takePendingRemoval() );
-			}, 6000 );
+			}, UNDO_SECONDS * 1000 );
+			restartUndoCountdown( pendingRemoval );
 		});
 
 		$('body').on( 'click', '.wpmozo_wishlist_modal_close_icon', function(e) {

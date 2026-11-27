@@ -50,6 +50,16 @@ class WPMOZO_Wishlist_Public {
 	protected $cookie_name;
 
 	/**
+	 * Set while product_image_wishlist_button() draws the button on the product image,
+	 * so the button methods (Pro's overrides included) know which one they're drawing.
+	 *
+	 * @since    2.1.0
+	 * @access   protected
+	 * @var      bool
+	 */
+	protected $on_product_image = false;
+
+	/**
 	 * Initialize the class and set its properties.
 	 *
 	 * @since    1.0.0
@@ -66,15 +76,23 @@ class WPMOZO_Wishlist_Public {
 	/**
 	 * Register the stylesheets for the public-facing side of the site.
 	 *
+	 * Registered everywhere, enqueued only where needs_frontend_assets() says so.
+	 *
 	 * @since    1.0.0
 	 */
 	public function enqueue_styles() {
 		$css = plugin_dir_path( __FILE__ ) . 'assets/css/frontend.min.css';
-		wp_enqueue_style( $this->plugin_name . '-public', plugin_dir_url( __FILE__ ) . 'assets/css/frontend.min.css', array(), file_exists( $css ) ? filemtime( $css ) : $this->plugin_version, 'all' );
+		wp_register_style( $this->plugin_name . '-public', plugin_dir_url( __FILE__ ) . 'assets/css/frontend.min.css', array(), file_exists( $css ) ? filemtime( $css ) : $this->plugin_version, 'all' );
+
+		if ( $this->needs_frontend_assets() ) {
+			wp_enqueue_style( $this->plugin_name . '-public' );
+		}
 	}
 
 	/**
 	 * Register the JavaScript for the public-facing side of the site.
+	 *
+	 * Registered everywhere, enqueued only where needs_frontend_assets() says so.
 	 *
 	 * @since    1.0.0
 	 */
@@ -82,11 +100,81 @@ class WPMOZO_Wishlist_Public {
 		$nonce 			= wp_create_nonce( $this->plugin_name . '-frontend-nonce' );
 		$wishlist_id 	= wpmozo_wishlist()->get( 'default_wishlist' );
 
+		// frontend.js waits for DOM ready anyway, so deferring costs nothing. It goes in
+		// the footer too: WordPress drops the defer when a blocking script depends on
+		// this one, and blocking in the footer is harmless. Don't count on the order
+		// that implies, though. On a classic theme the Cart block's script registers
+		// mid-page, after core has cached this script's dependents while printing
+		// jQuery, so the defer stays and cart-block.js runs first.
+		$args = array(
+			'in_footer' => true,
+			'strategy'  => 'defer',
+		);
+
 		$js = plugin_dir_path( __FILE__ ) . 'assets/js/frontend.min.js';
-		wp_register_script( 'twbsPagination', plugin_dir_url( __FILE__ ) . 'assets/js/twbsPagination.min.js', array(), '1.4.2', true );
-		wp_enqueue_script( $this->plugin_name . '-public', plugin_dir_url( __FILE__ ) . 'assets/js/frontend.min.js', array( 'jquery', 'twbsPagination' ), file_exists( $js ) ? filemtime( $js ) : $this->plugin_version, false );
+		wp_register_script( 'twbsPagination', plugin_dir_url( __FILE__ ) . 'assets/js/twbsPagination.min.js', array(), '1.4.2', $args );
+		wp_register_script( $this->plugin_name . '-public', plugin_dir_url( __FILE__ ) . 'assets/js/frontend.min.js', array( 'jquery', 'twbsPagination' ), file_exists( $js ) ? filemtime( $js ) : $this->plugin_version, $args );
 		$current_url = get_permalink();
-		wp_localize_script( $this->plugin_name . '-public', 'wpmozo_wishlist_lite_frontend', array( 'default_wishlist' => absint( $wishlist_id ), 'ajaxurl' => admin_url( 'admin-ajax.php' ), 'ajax_nonce' => $nonce, 'current_url' => $current_url, 'i18n' => array( 'removed' => __( 'Item removed from wishlist.', 'wpmozo-wishlist-lite-for-woocommerce' ), /* translators: %d: number of products removed. */ 'removed_multiple' => __( '%d items removed from wishlist.', 'wpmozo-wishlist-lite-for-woocommerce' ), 'undo' => __( 'Undo', 'wpmozo-wishlist-lite-for-woocommerce' ) ) ) );
+		wp_localize_script( $this->plugin_name . '-public', 'wpmozo_wishlist_lite_frontend', array( 'default_wishlist' => absint( $wishlist_id ), 'ajaxurl' => admin_url( 'admin-ajax.php' ), 'ajax_nonce' => $nonce, 'current_url' => $current_url, 'i18n' => array( 'removed' => __( 'Item removed from wishlist.', 'wpmozo-wishlist-lite-for-woocommerce' ), /* translators: %d: number of products removed. */ 'removed_multiple' => __( '%d items removed from wishlist.', 'wpmozo-wishlist-lite-for-woocommerce' ), 'undo' => __( 'Undo', 'wpmozo-wishlist-lite-for-woocommerce' ), /* translators: %d: seconds left to undo the removal. */ 'seconds_left' => __( '%d sec', 'wpmozo-wishlist-lite-for-woocommerce' ) ) ) );
+
+		if ( $this->needs_frontend_assets() ) {
+			wp_enqueue_script( $this->plugin_name . '-public' );
+		}
+	}
+
+	/**
+	 * Whether this page is known to show a wishlist button or wishlist before it renders.
+	 *
+	 * A product loop can still turn up anywhere (a [products] shortcode in a widget, a
+	 * page builder's shop module), so the render paths also call
+	 * enqueue_frontend_assets(). Deciding here still matters: before WordPress 6.9 a
+	 * classic theme prints a stylesheet enqueued mid-page in the footer, and a shop
+	 * page can load its buttons over AJAX with none in the first render.
+	 *
+	 * @since     2.1.1
+	 * @access    protected
+	 * @return    bool
+	 */
+	protected function needs_frontend_assets() {
+		$needed = is_woocommerce() || is_cart();
+
+		// The modal render_cookies_products_modal() prints in the footer.
+		if ( ! $needed && is_user_logged_in() && '1' === get_option( 'wpmozo_transfer_cookies_products' ) ) {
+			$needed = '' !== $this->cookie_name && ! empty( $_COOKIE[ $this->cookie_name ] );
+		}
+
+		if ( ! $needed && is_singular() ) {
+			$post   = get_queried_object();
+			$needed = $post instanceof WP_Post && (
+				has_shortcode( $post->post_content, 'wpmozo_wishlists' )
+				|| has_shortcode( $post->post_content, 'wpmozo_add_to_wishlist_button' )
+				|| has_block( 'wpmozo/wishlists', $post )
+			);
+		}
+
+		/**
+		 * Filters whether the frontend stylesheet and script load up front on this page.
+		 *
+		 * @since 2.1.1
+		 *
+		 * @param bool $needed
+		 */
+		return (bool) apply_filters( 'wpmozo_wishlist_load_frontend_assets', $needed );
+	}
+
+	/**
+	 * Enqueue the frontend stylesheet and script from wherever a button or wishlist renders.
+	 *
+	 * Covers the pages needs_frontend_assets() can't predict. A block theme renders its
+	 * template before wp_head, so these still reach the head, and since WordPress 6.9 a
+	 * classic theme hoists a late stylesheet there too. Enqueuing before
+	 * enqueue_styles() has registered the handle is fine: WordPress holds it until then.
+	 *
+	 * @since    2.1.1
+	 */
+	public function enqueue_frontend_assets() {
+		wp_enqueue_style( $this->plugin_name . '-public' );
+		wp_enqueue_script( $this->plugin_name . '-public' );
 	}
 
 	/**
@@ -220,6 +308,58 @@ class WPMOZO_Wishlist_Public {
 		}
 		if ( '' !== $badge_decl ) {
 			array_push( $styles, '.wpmozo_wishlist_enabled .wpmozo_wishlisted_product .wpmozo_wishlisted_product_price_drop span {' . $badge_decl . '}' );
+		}
+
+		return $styles;
+	}
+
+	/**
+	 * Inline style rules for the undo notice's colour and size settings.
+	 *
+	 * Reads the stored settings rather than get_single_option(), so only real
+	 * customisations are printed: a field left at its default is never stored.
+	 * The body prefix puts them above the stylesheet's own rules, its phone-width
+	 * font size included. Shared (protected) so Pro's add_inline_styles() gets
+	 * the same rules.
+	 *
+	 * @since     2.1.0
+	 * @access    protected
+	 * @param     mixed    $plugin_option    The saved settings array.
+	 * @return    array    Style rules to append.
+	 */
+	protected function undo_notice_inline_styles( $plugin_option ) {
+		if ( ! is_array( $plugin_option ) ) {
+			return array();
+		}
+
+		$bar    = 'body .wpmozo_wishlist_undo_bar';
+		$button = $bar . ' .wpmozo_wishlist_undo_button';
+		$rules  = array(
+			// The stylesheet frosts whatever colour this variable holds.
+			'undo_notice_background_color'        => array( $bar, '--wpmozo-undo-bg' ),
+			'undo_notice_text_color'              => array( $bar, 'color' ),
+			'undo_notice_font_size'               => array( $bar, 'font-size' ),
+			'undo_notice_icon_color'              => array( $bar . ' .wpmozo_wishlist_undo_icon', 'color' ),
+			'undo_notice_button_background_color' => array( $button, 'background' ),
+			'undo_notice_button_text_color'       => array( $button, 'color' ),
+			// The countdown is sized in ems off this too, which keeps it the button's height.
+			'undo_notice_button_font_size'        => array( $button . ',' . $bar . ' .wpmozo_wishlist_undo_countdown', 'font-size' ),
+		);
+
+		$styles = array();
+		foreach ( $rules as $option => $rule ) {
+			list( $selector, $property ) = $rule;
+			$value = isset( $plugin_option[ $option ] ) ? trim( $plugin_option[ $option ] ) : '';
+
+			// Saving only runs these through sanitize_text_field(), which lets a ; or }
+			// through, so anything that isn't plainly a size or a colour is dropped.
+			$valid = 'font-size' === $property
+				? preg_match( '/^[0-9]+(\.[0-9]+)?(px|pt|pc|em|rem|vh|vw|%)$/', $value )
+				: preg_match( '/^[#a-z0-9(),.%\s]+$/i', $value );
+
+			if ( $valid ) {
+				$styles[] = $selector . '{' . $property . ':' . $value . '}';
+			}
 		}
 
 		return $styles;
@@ -541,13 +681,12 @@ class WPMOZO_Wishlist_Public {
 		// Price-drop badge: font size and text colour. Each override is emitted only
 		// when set, so a blank field keeps the stylesheet default.
 		$styles = array_merge( $styles, $this->price_drop_inline_styles( $plugin_option ) );
+		$styles = array_merge( $styles, $this->undo_notice_inline_styles( $plugin_option ) );
 
+		// On the frontend stylesheet's own handle, so the CSS prints wherever that does,
+		// including the pages where a render path enqueues it late, and nowhere else.
 		if ( ! empty( $styles ) ) {
-			$styles = esc_html( implode( '', $styles ) );
-			$handle = $this->plugin_name . '-inline-styles';
-			wp_register_style( $handle, false, array(), $this->plugin_version );
-			wp_enqueue_style( $handle );
-			wp_add_inline_style( $handle, $styles );
+			wp_add_inline_style( $this->plugin_name . '-public', esc_html( implode( '', $styles ) ) );
 		}
 
 	}
@@ -648,35 +787,55 @@ class WPMOZO_Wishlist_Public {
 		$wishlist_button_position_loop = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_loop' );
 		$wishlist_button_position_loop = apply_filters( 'wpmozo_wishlist_button_position_loop', $wishlist_button_position_loop );
 
-
+		// Both sets go on whatever the theme or archive template. Product Collection and
+		// Products blocks can sit on any page, classic themes included, and block themes
+		// still render classic loops from a [products] shortcode or a page builder widget.
+		// Where WooCommerce fires the classic hooks around block products itself, the block
+		// callbacks take ours back off first (see remove_classic_loop_hooks()).
 		switch ( $wishlist_button_position_loop ) {
 			case 'after_thumbnail':
-				if ( wpmozo_wishlist()->is_using_block_template( 'archive-product' ) ) {
-					add_filter( 'render_block_woocommerce/product-image', array( $this, 'wishlist_on_image' ), 10, 3 );
-				} else {
-					add_action( 'woocommerce_before_shop_loop_item', array( $this, 'wishlist_button' ), 9, 3 );
-				}
+				add_filter( 'render_block_woocommerce/product-image', array( $this, 'wishlist_on_image' ), 10, 3 );
+				add_action( 'woocommerce_before_shop_loop_item', array( $this, 'wishlist_button' ), 9, 3 );
 				break;
 
 			case 'before_add_to_cart':
-				if ( wpmozo_wishlist()->is_using_block_template( 'archive-product' ) ) {
-					add_filter( 'render_block_woocommerce/product-button', array( $this, 'wishlist_before_add_to_cart' ), 10, 3 );
-				} else {
-					add_action( 'woocommerce_after_shop_loop_item', array( $this, 'wishlist_button' ), 9, 3 );
-				}
+				add_filter( 'render_block_woocommerce/product-button', array( $this, 'wishlist_before_add_to_cart' ), 10, 3 );
+				add_action( 'woocommerce_after_shop_loop_item', array( $this, 'wishlist_button' ), 9, 3 );
 				break;
 
 			case 'after_add_to_cart':
-				if ( wpmozo_wishlist()->is_using_block_template( 'archive-product' ) ) {
-					add_filter( 'render_block_woocommerce/product-button', array( $this, 'wishlist_after_add_to_cart' ), 10, 3 );
-				} else {
-					add_action( 'woocommerce_after_shop_loop_item', array( $this, 'wishlist_button' ), 11, 3 );
-				}
+				add_filter( 'render_block_woocommerce/product-button', array( $this, 'wishlist_after_add_to_cart' ), 10, 3 );
+				add_action( 'woocommerce_after_shop_loop_item', array( $this, 'wishlist_button' ), 11, 3 );
 				break;
 
 			default:
 				break;
 		}
+	}
+
+	/**
+	 * Take the classic loop hooks off when the block belongs to an inherited product loop.
+	 *
+	 * On a blockified shop or product taxonomy page, WooCommerce's
+	 * ArchiveProductTemplatesCompatibility marks every block of a Product Collection (or
+	 * Products block) that inherits the query with isInherited, then fires
+	 * woocommerce_before_shop_loop_item and woocommerce_after_shop_loop_item around each
+	 * product once its blocks have rendered. The block filter has added the button by
+	 * then. The hooks stay off for the rest of the request, as WooCommerce's own loop
+	 * callbacks do there.
+	 *
+	 * @since     2.1.1
+	 * @access    protected
+	 * @param     array    $block    The parsed block being rendered.
+	 */
+	protected function remove_classic_loop_hooks( $block ) {
+		if ( empty( $block['attrs']['isInherited'] ) ) {
+			return;
+		}
+
+		remove_action( 'woocommerce_before_shop_loop_item', array( $this, 'wishlist_button' ), 9 );
+		remove_action( 'woocommerce_after_shop_loop_item', array( $this, 'wishlist_button' ), 9 );
+		remove_action( 'woocommerce_after_shop_loop_item', array( $this, 'wishlist_button' ), 11 );
 	}
 
 	/**
@@ -689,6 +848,8 @@ class WPMOZO_Wishlist_Public {
 	public function wishlist_before_add_to_cart( $block_content, $block, $instance ) {
 
 		if ( isset( $block['blockName'] ) ) {
+
+			$this->remove_classic_loop_hooks( $block );
 
 			$post_id = $instance->context[ 'postId' ];
 			$product = wc_get_product( $post_id );
@@ -719,6 +880,8 @@ class WPMOZO_Wishlist_Public {
 
 		if ( isset( $block['blockName'] ) ) {
 
+			$this->remove_classic_loop_hooks( $block );
+
 			$post_id = $instance->context[ 'postId' ];
 			$product = wc_get_product( $post_id );
 
@@ -747,6 +910,8 @@ class WPMOZO_Wishlist_Public {
 	public function wishlist_on_image( $block_content, $block, $instance ) {
 
 		if ( isset( $block['blockName'] ) && 'woocommerce/product-image' === $block['blockName'] ) {
+
+			$this->remove_classic_loop_hooks( $block );
 
 			$post_id = $instance->context[ 'postId' ];
 			$product = wc_get_product( $post_id );
@@ -788,6 +953,64 @@ class WPMOZO_Wishlist_Public {
 	}
 
 	/**
+	 * woocommerce_product_thumbnails: the product page's button, on its main image.
+	 *
+	 * The hook runs inside the gallery's slide wrapper, which FlexSlider turns into a
+	 * strip that slides along, so product-image.js lifts the button out onto the
+	 * gallery itself and moves it below a zoom icon or sale badge in its corner.
+	 *
+	 * @since    2.1.0
+	 */
+	public function product_image_wishlist_button() {
+		$position = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_single' );
+		$position = apply_filters( 'wpmozo_wishlist_button_position_single', $position );
+
+		if ( 'on_product_image' !== $position ) {
+			return;
+		}
+
+		$this->on_product_image = true;
+		$button 				= $this->wishlist_button( false, 0, false );
+		$this->on_product_image = false;
+
+		if ( ! $button ) {
+			return;
+		}
+
+		$js = WPMOZO_WISHLIST_PATH . 'public/assets/js/product-image.min.js';
+		wp_enqueue_script(
+			WPMOZO_WISHLIST_SLUG . '-product-image',
+			WPMOZO_WISHLIST_URL . 'public/assets/js/product-image.min.js',
+			array( 'jquery' ),
+			file_exists( $js ) ? filemtime( $js ) : WPMOZO_WISHLIST_VERSION,
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+
+		echo wp_kses(
+			sprintf(
+				'<div class="wpmozo_product_image_wishlist wpmozo_product_image_wishlist_%1$s">%2$s</div>',
+				esc_attr( $this->product_image_corner() ),
+				$button
+			),
+			wpmozo_wishlist()->get( 'allowed_html_tags' )
+		);
+	}
+
+	/**
+	 * The corner of the product image the button goes in.
+	 *
+	 * @since    2.1.0
+	 * @access   protected
+	 * @return   string    top_left or top_right.
+	 */
+	protected function product_image_corner() {
+		return 'top_left' === wpmozo_wishlist()->get_single_option( 'wishlist_button_position_on_image_single' ) ? 'top_left' : 'top_right';
+	}
+
+	/**
 	 * Display wishlist button via shortcode.
 	 * 
 	 * @since    1.0.0
@@ -820,6 +1043,8 @@ class WPMOZO_Wishlist_Public {
 			return false;
 		}
 
+		$this->enqueue_frontend_assets();
+
 		$classes 	= array();
 		$echo		= (bool) $echo;
 		$loop 		= '' === $loop ? true : (bool) $loop;
@@ -832,6 +1057,12 @@ class WPMOZO_Wishlist_Public {
 			if ( 'after_thumbnail' === $wishlist_button_position_loop && ! is_cart() ) {
 				array_push( $classes, 'wpmozo_wishlist_button_on_image' );
 			}
+		}
+
+		// Not the loop's on-image class: the loop's Position on Image prints its corner
+		// for every button carrying that one.
+		if ( ! $loop && $this->on_product_image ) {
+			array_push( $classes, 'wpmozo_product_image_button' );
 		}
 
 		if ( $echo ) {
@@ -875,6 +1106,11 @@ class WPMOZO_Wishlist_Public {
 		if ( is_cart() ) {
 			$button_type = wpmozo_wishlist()->get_single_option( 'wishlist_button_type_cart' );
 			$button_type = apply_filters( 'wpmozo_wishlist_button_type_cart', $button_type );
+		}
+
+		// On the product image it's always the icon; text would sit over the photo.
+		if ( ! $loop && $this->on_product_image ) {
+			$button_type = 'icon';
 		}
 
 		ob_start();
@@ -1017,8 +1253,7 @@ class WPMOZO_Wishlist_Public {
 			$cart_item = $woocommerce->cart->get_cart()[$cart_item_key];
 
 			if ( is_array( $cart_item ) ) {
-				$product_id 	= $cart_item['product_id'];
-				$remove 	   .= $this->wishlist_button( true, $product_id, false );
+				$remove .= $this->cart_row_button( $cart_item['product_id'], $cart_item_key );
 			}
 		}
 
@@ -1042,17 +1277,42 @@ class WPMOZO_Wishlist_Public {
 			return;
 		}
 
-		echo wp_kses( $this->wishlist_button( true, $cart_item['product_id'], false ), wpmozo_wishlist()->get('allowed_html_tags') );
+		echo wp_kses( $this->cart_row_button( $cart_item['product_id'], $cart_item_key ), wpmozo_wishlist()->get('allowed_html_tags') );
+	}
+
+	/**
+	 * A cart row's button, carrying its line's key.
+	 *
+	 * The button only knows the parent product, and a variation's line can't be found
+	 * from that, because the line's hash includes the variation. The key goes under the
+	 * same attribute the Cart block puts on its rows, so frontend.js reads either one.
+	 *
+	 * @since    2.1.0
+	 * @access   protected
+	 * @param    integer    $product_id
+	 * @param    string     $cart_item_key
+	 * @return   string
+	 */
+	protected function cart_row_button( $product_id, $cart_item_key ) {
+		$button = new WP_HTML_Tag_Processor( (string) $this->wishlist_button( true, $product_id, false ) );
+
+		if ( $button->next_tag( array( 'class_name' => 'wpmozo_add_to_wishlist_button' ) ) ) {
+			$button->set_attribute( 'data-cart-item-key', $cart_item_key );
+		}
+
+		return $button->get_updated_html();
 	}
 
 	/**
 	 * Where the cart row's button goes, or 'none' to leave the row alone.
 	 *
+	 * Public since 2.1.0, for the Cart block integration.
+	 *
 	 * @since     2.0.0
-	 * @access    protected
+	 * @access    public
 	 * @return    string
 	 */
-	protected function cart_button_position() {
+	public function cart_button_position() {
 		$position = wpmozo_wishlist()->get_single_option( 'wishlist_button_position_cart' );
 
 		return apply_filters( 'wpmozo_wishlist_button_position_cart', $position );
@@ -1147,6 +1407,7 @@ class WPMOZO_Wishlist_Public {
 		$user_id 			= wpmozo_wishlist()->get( 'current_user', array( 'create' => true ) );
 		$is_wishlisted 		= $this->is_wishlisted( $product_id );
 		$move_to_wishlist 	= isset( $_POST['move_to_wishlist'] ) && 'yes' === sanitize_text_field( wp_unslash( $_POST['move_to_wishlist'] ) ) ? true : false;
+		$cart_item_key 		= isset( $_POST['cart_item_key'] ) ? sanitize_key( wp_unslash( $_POST['cart_item_key'] ) ) : '';
 		$button_type		= isset( $_POST['button_type'] ) ? sanitize_text_field( wp_unslash( $_POST['button_type'] ) ) : 'text_icon';
 		$button_type 		= in_array( $button_type, array( 'icon', 'text', 'text_icon' ), true ) ? $button_type : 'text_icon';
 
@@ -1214,9 +1475,7 @@ class WPMOZO_Wishlist_Public {
 				}
 
 				if ( $move_to_wishlist ) {
-					$cart_id 			= WC()->cart->generate_cart_id( $product_id );
-					$cart_item_key 		= WC()->cart->find_product_in_cart( $cart_id );
-					$result['removed'] 	= WC()->cart->remove_cart_item( $cart_item_key );
+					$result['removed'] 	= $this->remove_moved_cart_line( $product_id, $cart_item_key );
 				}
 			}
 		} else {
@@ -1249,13 +1508,35 @@ class WPMOZO_Wishlist_Public {
 			}
 
 			if ( $move_to_wishlist ) {
-				$cart_id 			= WC()->cart->generate_cart_id( $product_id );
-				$cart_item_key 		= WC()->cart->find_product_in_cart( $cart_id );
-				$result['removed'] 	= WC()->cart->remove_cart_item( $cart_item_key );
+				$result['removed'] 	= $this->remove_moved_cart_line( $product_id, $cart_item_key );
 			}
 		}
 
 		wp_send_json( $result );
+	}
+
+	/**
+	 * Take a product moved to the wishlist out of the cart.
+	 *
+	 * Both carts send the line's key, which also finds a variation's line. Without one
+	 * (a cached page from before 2.1.0, or a button a filter rebuilt) the line is looked
+	 * up by its hash, which matches a simple product's line only.
+	 *
+	 * @since    2.1.0
+	 * @access   protected
+	 * @param    integer    $product_id
+	 * @param    string     $cart_item_key    The line's key, or '' when unknown.
+	 * @return   bool
+	 */
+	protected function remove_moved_cart_line( $product_id, $cart_item_key = '' ) {
+		$cart_item = '' !== $cart_item_key ? WC()->cart->get_cart_item( $cart_item_key ) : array();
+
+		// Only ever the line of the product being moved, whatever key was sent.
+		if ( empty( $cart_item ) || absint( $cart_item['product_id'] ) !== absint( $product_id ) ) {
+			$cart_item_key = WC()->cart->find_product_in_cart( WC()->cart->generate_cart_id( $product_id ) );
+		}
+
+		return $cart_item_key ? WC()->cart->remove_cart_item( $cart_item_key ) : false;
 	}
 
 	/**
@@ -1892,6 +2173,8 @@ class WPMOZO_Wishlist_Public {
 				);
 
 				if ( $wishlisted_products ) {
+					$this->enqueue_frontend_assets();
+
 					ob_start();
 					include plugin_dir_path( __FILE__ ) . 'assets/images/cross.svg';
 					$close = ob_get_contents();

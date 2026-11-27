@@ -22,7 +22,36 @@
 	var __ = wp.i18n.__;
 	var el = wp.element.createElement;
 	var applyFilters = wp.hooks.applyFilters;
+	var addFilter = wp.hooks.addFilter;
 	var cloneElement = wp.element.cloneElement;
+
+	// The style default in block.json (2 columns on tablets, 1 on phones) only reaches a
+	// block with no style saved at all. One saved with a gap has a style of its own
+	// without the breakpoints, so fill those in on load, as the server does when it
+	// renders (default_device_columns()).
+	addFilter(
+		'blocks.getBlockAttributes',
+		'wpmozo/wishlist-products/device-columns',
+		function ( attributes, blockType ) {
+			if ( 'wpmozo/wishlist-products' !== blockType.name ) {
+				return attributes;
+			}
+
+			var defaults = ( blockType.attributes.style && blockType.attributes.style.default ) || {};
+			var style = Object.assign( {}, attributes.style );
+			var filled = false;
+
+			Object.keys( defaults ).forEach( function ( breakpoint ) {
+				var layout = style[ breakpoint ] && style[ breakpoint ].layout;
+				if ( ! layout || ! Object.keys( layout ).length ) {
+					style[ breakpoint ] = Object.assign( {}, style[ breakpoint ], { layout: defaults[ breakpoint ].layout } );
+					filled = true;
+				}
+			} );
+
+			return filled ? Object.assign( {}, attributes, { style: style } ) : attributes;
+		}
+	);
 
 	// Order by priority (lower first, like WP hooks; ties keep insertion order since
 	// Array.sort is stable) and key each element by its name.

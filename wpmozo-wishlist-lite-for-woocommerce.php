@@ -3,7 +3,7 @@
  * Plugin Name:             WPMozo Wishlist Lite for WooCommerce
  * Plugin URI:              https://wpmozo.com/product/wpmozo-wishlist-for-woocommerce
  * Description:             A WooCommerce wishlist plugin that allows customers to save their favorite products for future purchases, enhancing user experience.
- * Version:                 2.0.1
+ * Version:                 2.1.0
  * Author:                  Elicus
  * Author URI:              https://elicus.com
  * License:                 GPL-2.0+
@@ -15,7 +15,7 @@
  * Requires at least:       6.4
  * Tested up to:            7.1
  * WC requires at least:    7.7.0
- * WC tested up to:         11.2.1
+ * WC tested up to:         11.3
  */
 
 // If this file is called directly, abort.
@@ -27,7 +27,7 @@ define('WPMOZO_WISHLIST_SLUG', 'wpmozo-wishlist-lite-for-woocommerce');
 define('WPMOZO_WISHLIST_BASENAME', plugin_basename(__FILE__));
 define('WPMOZO_WISHLIST_URL', plugin_dir_url( __FILE__ ));
 define('WPMOZO_WISHLIST_PATH', plugin_dir_path( __FILE__ ));
-define('WPMOZO_WISHLIST_VERSION', '2.0.1');
+define('WPMOZO_WISHLIST_VERSION', '2.1.0');
 define('WPMOZO_WISHLIST_DB_OPTION', 'wpmozo_wishlist_db_version');
 define('WPMOZO_WISHLIST_DB_VERSION', '1.0.0');
 define('WPMOZO_WISHLIST_OPTION', 'wpmozo_wishlist');
@@ -57,7 +57,7 @@ function wpmozo_deactivate_wishlist() {
 register_deactivation_hook(__FILE__, 'wpmozo_deactivate_wishlist');
 
 /**
- * Compatibility code for supporting HPOS
+ * Declare compatibility with HPOS and with the Cart and Checkout blocks.
  *
  * @return void
  * @since  1.1.0
@@ -65,6 +65,7 @@ register_deactivation_hook(__FILE__, 'wpmozo_deactivate_wishlist');
 add_action( 'before_woocommerce_init', function() {
     if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
         \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+        \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', __FILE__, true );
     }
 } );
 

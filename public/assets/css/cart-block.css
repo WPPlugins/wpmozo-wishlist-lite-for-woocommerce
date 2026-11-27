@@ -1,0 +1,51 @@
+/* Move to Wishlist in the Cart block's rows, placed by cart-block.js. */
+
+.wc-block-cart .wpmozo_cart_block_button .wpmozo_wishlist_button_wrapper {
+  display: inline-flex;
+}
+
+/* The block sets its row text at 13px (the product name, the price), and the
+   button's product-page margins have no place in a cart row. Icon size is left to
+   the plugin's own setting. */
+.wc-block-cart .wpmozo_cart_block_button .wpmozo_move_to_wishlist_button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: 0.8125em;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.wc-block-cart .wpmozo_cart_block_button .wpmozo_move_to_wishlist_button:hover {
+  text-decoration: underline;
+}
+
+.wc-block-cart .wpmozo_cart_block_button .wpmozo_wishlist_button_with_icon {
+  flex-direction: row-reverse;
+}
+
+.wc-block-cart .wpmozo_cart_block_button svg {
+  margin: 0;
+}
+
+.wc-block-cart .wpmozo_cart_block_button_after_name {
+  margin: 2px 0 4px;
+}
+
+.wc-block-cart .wpmozo_cart_block_button_after_remove {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Too narrow for the button beside the trash icon: it drops below the quantity
+   as a whole instead of breaking its label over two lines. The row's own 12px
+   gap spaces it either way. */
+.wc-block-cart .wc-block-cart-item__quantity:has(.wpmozo_cart_block_button) {
+  flex-wrap: wrap;
+}
+
+.wc-block-cart.is-mobile .wpmozo_cart_block_button_after_remove {
+  flex-basis: 100%;
+}

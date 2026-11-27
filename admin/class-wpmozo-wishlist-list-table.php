@@ -59,8 +59,11 @@ abstract class WPMOZO_Wishlist_List_Table extends WP_List_Table {
 	 * Title, back link and summary for a drill-down page. A tab returns null and
 	 * sits under the screen's own heading and tab bar instead.
 	 *
+	 * The summary is HTML, so a view can link from it; it escapes its own text.
+	 * 'actions' are buttons before the back link, each a 'url' and 'label'.
+	 *
 	 * @since    2.0.1
-	 * @return   array|null    'title', 'back_url', 'back_label', 'summary'.
+	 * @return   array|null    'title', 'back_url', 'back_label', 'summary', and optionally 'actions'.
 	 */
 	public function heading() {
 		return null;

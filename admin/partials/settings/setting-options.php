@@ -79,6 +79,16 @@ return array(
 		'info'				=> esc_html__( 'Full URL to link to, e.g. a product category archive. Falls back to the shop page if left blank.', 'wpmozo-wishlist-lite-for-woocommerce' ),
 	),
 
+	// Read by WPMOZO_Wishlist_Privacy. Erasure requests ignore it and always delete.
+	array(
+		'type'			=> 'toggle',
+		'section'		=> 'general',
+		'label' 		=> esc_html__( 'Delete Wishlists when a user is deleted', 'wpmozo-wishlist-lite-for-woocommerce' ),
+		'name'			=> 'delete_wishlists_with_user',
+		'default'		=> 'on',
+		'info'			=> esc_html__( 'Delete a user\'s wishlists along with their account. Requests under Tools > Erase Personal Data always delete them.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+	),
+
 	// Wishlist Button product page
 	array(
 		'type'		=> 'fieldset',
@@ -93,11 +103,28 @@ return array(
 				'name'		=> 'wishlist_button_position_single',
 				'default'	=> 'after_add_to_cart',
 				'options'	=> array(
+					// Not on_image: the value also becomes a body class, and that one is the
+					// loop's on-image button class.
+					'on_product_image'		=> esc_html__( 'On Product Image', 'wpmozo-wishlist-lite-for-woocommerce' ),
 					'before_add_to_cart'	=> esc_html__( 'Before Add to Cart', 'wpmozo-wishlist-lite-for-woocommerce' ),
 					'after_add_to_cart'		=> esc_html__( 'After Add to Cart', 'wpmozo-wishlist-lite-for-woocommerce' ),
 					'use_shortcode'			=> esc_html__( 'Use Shortcode', 'wpmozo-wishlist-lite-for-woocommerce' ),
 				),
 				'info'		=> esc_html__( 'Select where you want to display add to wishlist button on product page.', 'wpmozo-wishlist-lite-for-woocommerce' ),
+			),
+			array(
+				'type'				=> 'dropdown',
+				'label' 			=> esc_html__( 'Position on Image', 'wpmozo-wishlist-lite-for-woocommerce' ),
+				'name'				=> 'wishlist_button_position_on_image_single',
+				'default'			=> 'top_right',
+				'options'			=> array(
+					'top_left'	=> esc_html__( 'Top Left', 'wpmozo-wishlist-lite-for-woocommerce' ),
+					'top_right'	=> esc_html__( 'Top Right', 'wpmozo-wishlist-lite-for-woocommerce' ),
+				),
+				'dependency'		=> true,
+				'depends_on'		=> 'wishlist_button_position_single',
+				'depends_on_value'	=> 'on_product_image',
+				'info'				=> esc_html__( 'Select where you want to display add to wishlist on image.', 'wpmozo-wishlist-lite-for-woocommerce' ),
 			),
 			array(
 				'type'				=> 'shortcode',
@@ -120,6 +147,10 @@ return array(
 					'icon'		=> esc_html__( 'Icon', 'wpmozo-wishlist-lite-for-woocommerce' ),
 					'text_icon'	=> esc_html__( 'Text & Icon', 'wpmozo-wishlist-lite-for-woocommerce' ),
 				),
+				// On the product image it's always the icon, so the field goes while that's chosen.
+				'dependency'		=> true,
+				'depends_on'		=> 'wishlist_button_position_single',
+				'depends_on_value'	=> 'before_add_to_cart,after_add_to_cart,use_shortcode',
 				'info'		=> esc_html__( 'Select what you want to display for add to wishlist.', 'wpmozo-wishlist-lite-for-woocommerce' ),
 			),
 		),

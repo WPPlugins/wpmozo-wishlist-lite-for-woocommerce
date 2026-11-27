@@ -2,13 +2,22 @@
 	"$schema": "https://schemas.wp.org/trunk/block.json",
 	"apiVersion": 3,
 	"name": "wpmozo/wishlist-products",
-	"version": "2.0.1",
+	"version": "2.1.0",
 	"title": "Wishlist products",
 	"category": "woocommerce",
 	"icon": "grid-view",
 	"description": "The saved products inside a wishlist. Its own block so WordPress owns the grid.",
 	"textdomain": "wpmozo-wishlist-lite-for-woocommerce",
 	"parent": [ "wpmozo/wishlists" ],
+	"attributes": {
+		"style": {
+			"type": "object",
+			"default": {
+				"@tablet": { "layout": { "columnCount": 2 } },
+				"@mobile": { "layout": { "columnCount": 1 } }
+			}
+		}
+	},
 	"supports": {
 		"html": false,
 		"reusable": false,

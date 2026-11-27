@@ -94,7 +94,8 @@
 }
 
 .wpmozo_fader,
-.wpmozo_wishlist_enabled .wc-block-product {
+.wpmozo_wishlist_enabled .wc-block-product,
+.wpmozo_wishlist_enabled .wp-block-post.product {
   position: relative
 }
 
@@ -145,6 +146,47 @@
 .wpmozo_wishlist_enabled .wpmozo_wishlist_button_wrapper {
   position: relative;
   margin: 0;
+}
+
+/* The on-image button is placed against this wrapper, and with only an absolute child
+   it has no width of its own. In a flex column that doesn't stretch its items, like
+   WooCommerce's li.product styles for Twenty Twenty-One and Twenty Twenty-Three, it
+   shrinks to 0px and a top-right button lands outside the card. */
+.wpmozo_wishlist_enabled .wpmozo_wishlist_button_wrapper:has(.wpmozo_wishlist_button_on_image) {
+  align-self: stretch
+}
+
+/* The product page's button on its main image. product-image.js moves it onto the
+   gallery and drops it below a zoom icon or sale badge in its corner. */
+.wpmozo_product_image_wishlist {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 99;
+  line-height: 1
+}
+
+.wpmozo_product_image_wishlist_top_left {
+  right: auto;
+  left: 10px
+}
+
+/* body: the product page's inline style sets these for every wrapper on it. */
+body.wpmozo_wishlist_enabled .wpmozo_product_image_wishlist .wpmozo_wishlist_button_wrapper {
+  clear: none;
+  text-align: right
+}
+
+body.wpmozo_wishlist_enabled .wpmozo_product_image_wishlist_top_left .wpmozo_wishlist_button_wrapper {
+  text-align: left
+}
+
+/* Specific enough to drop the margin the button beside Add to cart gets. */
+body.wpmozo_wishlist_enabled .wpmozo_product_image_wishlist .wpmozo_wishlist_button_wrapper a.wpmozo_product_image_button {
+  display: inline-flex;
+  margin: 0;
+  border: none;
+  box-shadow: none
 }
 
 .woocommerce.single-product .product .wpmozo_add_to_wishlist_button,
@@ -866,28 +908,169 @@ button.wpmozo_remove_wishlisted_product:focus-visible {
   z-index: 99999;
   display: flex;
   align-items: center;
-  gap: 14px;
-  background: #1e1e1e;
-  color: #fff;
-  padding: 12px 18px;
-  border-radius: 6px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
-  font-size: .95em;
-  max-width: calc(100% - 32px)
+  gap: 16px;
+  box-sizing: border-box;
+  /* left: 50% would otherwise cap the shrink-to-fit width at half the screen. */
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 14px 18px;
+  --wpmozo-undo-bg: #1f2630;
+  background: var(--wpmozo-undo-bg);
+  color: #f3f4f6;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, .3);
+  font-size: 15px;
+  line-height: 1.4;
+  animation: wpmozo_undo_bar_in .2s ease-out
 }
 
-.wpmozo_wishlist_undo_button {
-  background: none;
+/* Frosted glass where the browser can blur what's behind it; elsewhere the bar
+   stays solid. The Background Color setting sets --wpmozo-undo-bg, so a custom
+   colour frosts the same way. Inside @supports because a color-mix() the browser
+   doesn't know would blank the background rather than fall back to the line above. */
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) and (background: color-mix(in srgb, red 50%, transparent)) {
+  .wpmozo_wishlist_undo_bar {
+    background: color-mix(in srgb, var(--wpmozo-undo-bg) 85%, transparent);
+    -webkit-backdrop-filter: blur(5px) saturate(1.4);
+    backdrop-filter: blur(5px) saturate(1.4)
+  }
+}
+
+@keyframes wpmozo_undo_bar_in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px)
+  }
+}
+
+.wpmozo_wishlist_undo_icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: #f0705f
+}
+
+.wpmozo_wishlist_undo_text {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-right: 32px
+}
+
+/* Two classes, so theme button styles don't win. */
+.wpmozo_wishlist_undo_bar .wpmozo_wishlist_undo_button {
+  flex: none;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 18px;
+  background: #fff;
+  color: #1f2630;
   border: 0;
-  color: #7ab7ff;
+  border-radius: 6px;
+  box-shadow: none;
+  font: inherit;
+  font-size: 15px;
   font-weight: 600;
-  cursor: pointer;
-  padding: 0;
-  font: inherit
+  line-height: 1.2;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer
 }
 
-.wpmozo_wishlist_undo_button:hover {
-  text-decoration: underline
+/* A filter rather than a hover colour, so it works on whatever the button background is set to. */
+.wpmozo_wishlist_undo_bar .wpmozo_wishlist_undo_button:hover,
+.wpmozo_wishlist_undo_bar .wpmozo_wishlist_undo_button:focus {
+  filter: brightness(.92)
+}
+
+.wpmozo_wishlist_undo_bar .wpmozo_wishlist_undo_button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px
+}
+
+/* Same font size as the Undo button, so the ring and label stack to its height:
+   8px + 1.2em + 8px for the button, (1.2em + 2px) + 3px + 11px for these. */
+.wpmozo_wishlist_undo_countdown {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 15px
+}
+
+.wpmozo_wishlist_undo_countdown svg {
+  display: block;
+  width: calc(1.2em + 2px);
+  height: calc(1.2em + 2px);
+  transform: rotate(-90deg)
+}
+
+.wpmozo_wishlist_undo_countdown circle {
+  fill: none;
+  stroke-width: 3
+}
+
+/* The countdown is drawn in the text colour, so the Text Color setting carries it along. */
+.wpmozo_wishlist_undo_track {
+  stroke: currentColor;
+  stroke-opacity: .18
+}
+
+/* r=15.9155 makes the circumference 100, so the dash runs from 0 to -100.
+   6s is the undo window in frontend.js. */
+.wpmozo_wishlist_undo_ring {
+  stroke: currentColor;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  animation: wpmozo_undo_countdown 6s linear forwards
+}
+
+@keyframes wpmozo_undo_countdown {
+  to {
+    stroke-dashoffset: -100
+  }
+}
+
+.wpmozo_wishlist_undo_seconds {
+  font-size: 11px;
+  line-height: 1;
+  opacity: .7;
+  white-space: nowrap
+}
+
+@media screen and (max-width:480px) {
+  .wpmozo_wishlist_undo_bar {
+    bottom: 16px;
+    gap: 12px;
+    padding: 12px 14px;
+    font-size: 14px
+  }
+
+  .wpmozo_wishlist_undo_bar .wpmozo_wishlist_undo_button,
+  .wpmozo_wishlist_undo_countdown {
+    font-size: 14px
+  }
+
+  .wpmozo_wishlist_undo_text {
+    margin-right: 0
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wpmozo_wishlist_undo_bar,
+  .wpmozo_wishlist_undo_ring {
+    animation: none
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .wpmozo_wishlist_undo_bar {
+    background: var(--wpmozo-undo-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none
+  }
 }
 
 .wpmozo_wishlisted_product_no_image {

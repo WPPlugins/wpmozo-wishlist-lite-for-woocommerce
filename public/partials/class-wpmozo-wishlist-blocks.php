@@ -62,6 +62,7 @@ class WPMOZO_Wishlist_Blocks {
 				'render_callback' => array( $this, 'render_products' ),
 			)
 		);
+		add_filter( 'render_block_data', array( $this, 'default_device_columns' ) );
 
 		foreach ( array( 'wpmozo/wishlists', 'wpmozo/wishlist-products' ) as $block ) {
 			wp_set_script_translations(
@@ -70,6 +71,39 @@ class WPMOZO_Wishlist_Blocks {
 				WPMOZO_WISHLIST_PATH . 'languages'
 			);
 		}
+	}
+
+	/**
+	 * Give the products grid its tablet and phone columns where it has none.
+	 *
+	 * The grid defaults to 4 columns, and on its own that holds at every width. WordPress
+	 * 7.1 keeps per-device layout in style['@tablet'] and style['@mobile'], and block.json
+	 * makes those 2 and 1, the shortcode's own counts. A parsed block only carries what
+	 * was saved, though — nothing for an untouched block, no breakpoints for one saved
+	 * with a gap — so each breakpoint without a layout of its own gets the default here.
+	 * The editor script does the same on load. WordPress before 7.1 ignores the keys and
+	 * keeps 4 columns.
+	 *
+	 * @since    2.1.0
+	 * @access   public
+	 * @param    array    $parsed_block
+	 * @return   array
+	 */
+	public function default_device_columns( $parsed_block ) {
+		if ( 'wpmozo/wishlist-products' !== ( $parsed_block['blockName'] ?? '' ) ) {
+			return $parsed_block;
+		}
+
+		$block_type = WP_Block_Type_Registry::get_instance()->get_registered( 'wpmozo/wishlist-products' );
+		$defaults   = $block_type ? (array) ( $block_type->attributes['style']['default'] ?? array() ) : array();
+
+		foreach ( $defaults as $breakpoint => $style ) {
+			if ( empty( $parsed_block['attrs']['style'][ $breakpoint ]['layout'] ) && ! empty( $style['layout'] ) ) {
+				$parsed_block['attrs']['style'][ $breakpoint ]['layout'] = $style['layout'];
+			}
+		}
+
+		return $parsed_block;
 	}
 
 	/**

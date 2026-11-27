@@ -1,5 +1,27 @@
 == Changelog ==
 
+2026-11-20 - Version 2.1.0
+* ADDED: Move to Wishlist button on the Cart block, beside the remove icon or under the product name, following the same position and type settings as the classic cart.
+* ADDED: Wishlists in WordPress's personal data tools: Tools > Export Personal Data includes a user's wishlists and saved products, and Tools > Erase Personal Data deletes them and reports how many it deleted.
+* ADDED: Suggested privacy policy text under Settings > Privacy > Policy Guide, describing what the wishlist stores, who can see it and how long it is kept, following the plugin's settings.
+* ADDED: "Delete Wishlists when a user is deleted" setting, on by default, to delete a user's wishlists along with their account.
+* ADDED: Undo Notice settings under WooCommerce > Settings > Wishlist > Styles, for the background, text and delete icon colors, the text size, and the Undo button's background color, text color and text size.
+* ADDED: On Product Image, a new position for the product page's wishlist button, in the top left or top right corner of the main image and below the theme's zoom icon or sale badge when one is in that corner.
+* IMPROVEMENT: Declared compatibility with the WooCommerce Cart and Checkout blocks.
+* IMPROVEMENT: The wishlist stylesheet and script, and the CSS from the Styles settings, load only on pages that can show a wishlist button or wishlist, and the script is deferred to the footer instead of blocking the page from rendering.
+* IMPROVEMENT: Redesigned the notice shown after removing a product from the wishlist, with a frosted glass look, a clearer Undo button and a countdown to when the removal becomes final.
+* FIXED: Resolved an issue where moving a product variation from the classic cart to the wishlist left it in the cart.
+* FIXED: Resolved an issue where deleting a site on a multisite network left its wishlist tables in the database.
+* FIXED: Resolved an issue where, on Twenty Twenty-One, the On Product Image wishlist button at its default Top Right position appeared just left of each product in product grids, rather than on its image.
+* FIXED: Resolved an issue where product loops on block themes outside the shop and category templates, such as a [products] shortcode or a page builder's products widget, didn't show the wishlist button.
+* FIXED: Resolved an issue where, on a block theme whose shop or product templates use WooCommerce's Classic Template block, the shop and category pages showed no wishlist buttons, and nor did out-of-stock product pages.
+* FIXED: Resolved an issue where Product Collection and Products blocks placed on a page didn't show the wishlist button on classic themes, or on block themes whose shop uses WooCommerce's Classic Template block.
+* FIXED: Resolved an issue where text settings saved in version 2.0.0 with an apostrophe or quote kept a backslash in front of it after updating, showing Don\'t for Don't until the text was retyped. Those settings are cleaned up once on update.
+* FIXED: Resolved an issue where, on a translated site, saving the settings stored any default text whose translation contains an apostrophe or ampersand, so later translation updates didn't reach it.
+* FIXED: Resolved an issue where products deleted from the store were still counted in a wishlist's pages and in Wishlist Insights, though the wishlist no longer showed them. Products deleted before the update are taken off the wishlists once on update.
+* FIXED: Resolved an issue where the Wishlists block showed four products per row on phones and tablets. On WordPress 7.1 or newer it now shows two per row on tablets and one on phones, the same as the [wpmozo_wishlists] shortcode.
+* FIXED: Resolved an issue where the [wpmozo_wishlists] shortcode's columns_desktop and columns_gutter_desktop attributes were ignored once WPMozo Wishlist (Pro) was active. The columns and columns_gutter spellings Pro uses work too.
+
 2026-10-27 - Version 2.0.1
 * IMPROVEMENT: Organized the plugin settings into General, Buttons, Texts, and Styles sub-tabs under WooCommerce > Settings > Wishlist, in line with WooCommerce's native settings.
 * IMPROVEMENT: Settings are now saved using the native WooCommerce Save changes button, matching the rest of the WooCommerce settings screens.

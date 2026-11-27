@@ -42,6 +42,34 @@
 .wp-list-table.wpmozo-product-users .column-username {
     width: 25%;
 }
+.wp-list-table.wpmozo-restock-products .column-product {
+    width: 33%;
+}
+/* A drill-down page's main action, such as Pro's Make an offer, filled in
+   beside the outlined back link. */
+.wrap .page-title-action.wpmozo-title-action-primary {
+    background: #2271b1;
+    border-color: #2271b1;
+    color: #fff;
+}
+.wrap .page-title-action.wpmozo-title-action-primary:hover,
+.wrap .page-title-action.wpmozo-title-action-primary:focus {
+    background: #135e96;
+    border-color: #135e96;
+    color: #fff;
+}
+/* Pro's Make an offer form: the product's picture beside its line, and the
+   box saying who gets it no wider than the fields above it. */
+.wpmozo-offer-product img {
+    width: 32px;
+    height: 32px;
+    margin: 0 8px 0 0;
+    border-radius: 3px;
+    vertical-align: middle;
+}
+.wpmozo-offer-form .wpmozo-offer-recipients {
+    max-width: 640px;
+}
 /* The colours WooCommerce gives stock status on its Products screen. Its own
    stylesheet only loads on the screens it lists as WooCommerce's, which this
    one isn't, so they're repeated here. */

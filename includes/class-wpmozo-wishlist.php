@@ -283,6 +283,16 @@ class WPMOZO_Wishlist {
 		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'public/partials/class-wpmozo-wishlist-blocks.php';
 
 		/**
+		 * The class responsible for the Move to Wishlist button on the Cart block.
+		 */
+		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'public/class-wpmozo-wishlist-cart-block.php';
+
+		/**
+		 * The class responsible for wishlists in the privacy tools and on user deletion.
+		 */
+		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'includes/class-wpmozo-wishlist-privacy.php';
+
+		/**
 		 * The class responsible for defining compatibility to the themes.
 		 */
 		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'public/compatibility/class-wpmozo-wishlist-compatibility.php';
@@ -318,6 +328,15 @@ class WPMOZO_Wishlist {
  		$this->loader->add_filter( 'plugin_action_links_' . $this->get_plugin_basename(), self::$_admin_instance, 'plugin_action_links' );
         $this->loader->add_filter( 'plugin_row_meta', self::$_admin_instance, 'plugin_row_meta', 10, 4 );
 		$this->loader->add_filter( 'set_screen_option_wpmozo_wishlist_insights_per_page', self::$_admin_instance, 'save_insights_per_page', 10, 3 );
+		$this->loader->add_filter( 'wpmu_drop_tables', self::$_admin_instance, 'drop_site_tables', 10, 2 );
+		$this->loader->add_action( 'deleted_post', self::$_admin_instance, 'delete_product_rows', 10, 2 );
+
+		$privacy = new WPMOZO_Wishlist_Privacy();
+		$this->loader->add_filter( 'wp_privacy_personal_data_exporters', $privacy, 'register_exporter' );
+		$this->loader->add_filter( 'wp_privacy_personal_data_erasers', $privacy, 'register_eraser' );
+		$this->loader->add_action( 'delete_user', $privacy, 'delete_user_wishlists' );
+		$this->loader->add_action( 'wpmu_delete_user', $privacy, 'delete_network_user_wishlists' );
+		$this->loader->add_action( 'admin_init', $privacy, 'add_policy_content' );
 
 	}
 
@@ -354,8 +373,10 @@ class WPMOZO_Wishlist {
 		$this->loader->add_filter( 'wp_robots', self::$_public_instance, 'disable_search_engine_indexing' );
 		$this->loader->add_action( 'template_redirect', self::$_public_instance, 'product_wishlist_button_position' );
 		$this->loader->add_action( 'wp', self::$_public_instance, 'ajax_product_wishlist_button_position' );
-		$this->loader->add_action( 'wp_enqueue_scripts', self::$_public_instance, 'add_inline_styles' );
 		$this->loader->add_action( 'wp_enqueue_scripts', self::$_public_instance, 'enqueue_styles' );
+		// After enqueue_styles(): the inline CSS rides on the stylesheet's handle, which
+		// has to be registered by then.
+		$this->loader->add_action( 'wp_enqueue_scripts', self::$_public_instance, 'add_inline_styles' );
 		$this->loader->add_action( 'wp_enqueue_scripts', self::$_public_instance, 'enqueue_scripts' );
 		$this->loader->add_action( 'wp_ajax_wpmozo_add_product_to_wishlist', self::$_public_instance, 'add_to_wishlist' );
 		$this->loader->add_action( 'wp_ajax_nopriv_wpmozo_add_product_to_wishlist', self::$_public_instance, 'add_to_wishlist' );
@@ -375,6 +396,17 @@ class WPMOZO_Wishlist {
 		// what is registered.
 		$this->loader->add_filter( 'woocommerce_cart_item_remove_link', self::$_public_instance, 'move_to_wishlist_button', 10 , 2 );
 		$this->loader->add_action( 'woocommerce_after_cart_item_name', self::$_public_instance, 'move_to_wishlist_button_after_name', 10 , 2 );
+		// The same for the product page's button on its main image. The theme
+		// compatibility files place the other positions on their own hooks, but they
+		// all render WooCommerce's gallery, and this is the one hook inside it. Block
+		// themes too: the Product Image Gallery block renders the same template.
+		$this->loader->add_action( 'woocommerce_product_thumbnails', self::$_public_instance, 'product_image_wishlist_button', 5 );
+		// The Cart block never runs the two hooks above. Its buttons come with the
+		// Store API's cart items instead; registered past init:10 for the same reason
+		// as the blocks below.
+		$cart_block = new WPMOZO_Wishlist_Cart_Block( self::$_public_instance );
+		$this->loader->add_action( 'init', $cart_block, 'register_store_api', 20 );
+		$this->loader->add_filter( 'render_block_woocommerce/cart', $cart_block, 'enqueue_assets' );
 		$this->loader->add_shortcode( 'wpmozo_add_to_wishlist_button', self::$_public_instance, 'wishlist_button_via_shortcode' );
 		$this->loader->add_shortcode( 'wpmozo_wishlists', self::$_shortcode_instance, 'wishlists' );
 
@@ -649,13 +681,17 @@ class WPMOZO_Wishlist {
 	/**
 	 * Retrieve the database table name.
 	 *
+	 * Pass blog_id for another site's table on a network; the current site's
+	 * is the default.
+	 *
 	 * @since     1.0.0
 	 * @param 	  string 	$table
 	 * @return    string    The database table name of the plugin.
 	 */
 	private function get_plugins_table( $args = '' ) {
 		$defaults = array(
-			'table' => '',
+			'table'   => '',
+			'blog_id' => 0,
 		);
 
 		foreach ( $defaults as $key => $default ) {
@@ -664,12 +700,14 @@ class WPMOZO_Wishlist {
 
 		global $wpdb;
 
+		$prefix = $blog_id ? $wpdb->get_blog_prefix( $blog_id ) : $wpdb->prefix;
+
 		switch ( $table ) {
 			case 'wishlist':
-				$table = trim( sanitize_text_field( $wpdb->prefix . 'wpmozo_wishlists' ) );
+				$table = trim( sanitize_text_field( $prefix . 'wpmozo_wishlists' ) );
 				break;
 			case 'products':
-				$table = trim( sanitize_text_field( $wpdb->prefix . 'wpmozo_wishlisted_products' ) );
+				$table = trim( sanitize_text_field( $prefix . 'wpmozo_wishlisted_products' ) );
 				break;
 			default:
 				break;
@@ -1251,6 +1289,9 @@ class WPMOZO_Wishlist {
                 'data-*' => true,
                 'disabled' => true,
                 'rel' => true,
+                'aria-label' => true,
+                'aria-haspopup' => true,
+                'aria-expanded' => true,
             ),
             'label' => array(
                 'for' => true,
@@ -1314,7 +1355,8 @@ class WPMOZO_Wishlist {
             	'fill' => true,
             ),
             'i' => array(
-            	'class' => true
+            	'class' => true,
+            	'aria-hidden' => true,
             )
         );
 	}
@@ -1331,8 +1373,12 @@ class WPMOZO_Wishlist {
 				return ! has_block( 'woocommerce/legacy-template', $content );
 			};
 
-			if ( isset( $templates[0] ) ) {
-				$content = $templates[0]->content;
+			// Not $templates[0]: since WordPress 6.7, WooCommerce's own copy (no theme file,
+			// never edited) comes back keyed by its id, like woocommerce//archive-product.
+			$found = reset( $templates );
+
+			if ( $found ) {
+				$content = $found->content;
 				if ( ! $is_block_template( $content ) ) {
 					$is_block = false;
 				} else if ( has_block( 'core/pattern', $content ) ) {

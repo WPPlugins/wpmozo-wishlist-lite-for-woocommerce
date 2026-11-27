@@ -108,6 +108,8 @@ class WPMOZO_Wishlist_Admin {
 		}
 		$this->add_tables();
 		$this->maybe_cleanup_default_options();
+		$this->maybe_unslash_options();
+		$this->maybe_delete_orphan_rows();
 	}
 
 	/**
@@ -173,6 +175,70 @@ class WPMOZO_Wishlist_Admin {
     }
 
 	/**
+	 * wpmu_drop_tables: a site is being deleted from the network.
+	 *
+	 * WordPress drops only the tables it knows about, so without this a deleted
+	 * site's wishlist tables stay behind. They are dropped with IF EXISTS, which
+	 * covers sites the plugin never ran on.
+	 *
+	 * This only runs when the plugin is loaded in the request doing the deletion:
+	 * network-activated, or active on the site the deletion runs from (the main
+	 * site, for Network Admin and WP-CLI).
+	 *
+	 * @since    2.1.0
+	 * @param    string[]  $tables
+	 * @param    int       $blog_id  The site being deleted.
+	 * @return   string[]
+	 */
+	public function drop_site_tables( $tables, $blog_id ) {
+		$tables[] = wpmozo_wishlist()->get( 'plugins_table', array( 'table' => 'wishlist', 'blog_id' => $blog_id ) );
+		$tables[] = wpmozo_wishlist()->get( 'plugins_table', array( 'table' => 'products', 'blog_id' => $blog_id ) );
+
+		return $tables;
+	}
+
+	/**
+	 * deleted_post: take a deleted product off every wishlist.
+	 *
+	 * The wishlist can't show a product that no longer exists and skips its row,
+	 * but everything that counts a wishlist's items (its pagination, Pro's item
+	 * count, Wishlist Insights) still counted it. A trashed product is left alone:
+	 * it can be restored.
+	 *
+	 * @since    2.1.0
+	 * @param    int        $post_id
+	 * @param    WP_Post    $post
+	 */
+	public function delete_product_rows( $post_id, $post ) {
+		if ( ! $post instanceof WP_Post || 'product' !== $post->post_type ) {
+			return;
+		}
+
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the plugin's own table.
+		$wpdb->delete( wpmozo_wishlist()->get( 'plugins_table', array( 'table' => 'products' ) ), array( 'product_id' => absint( $post_id ) ), array( '%d' ) );
+	}
+
+	/**
+	 * Remove the rows of products deleted before 2.1.0, which nothing took off the
+	 * wishlists. Runs once.
+	 *
+	 * @since    2.1.0
+	 * @access   private
+	 */
+	private function maybe_delete_orphan_rows() {
+		if ( 'yes' === get_option( 'wpmozo_wishlist_orphans_cleaned' ) ) {
+			return;
+		}
+
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the plugin's own table.
+		$wpdb->query( $wpdb->prepare( 'DELETE p FROM %i p LEFT JOIN %i pp ON pp.`ID` = p.`product_id` WHERE pp.`ID` IS NULL', wpmozo_wishlist()->get( 'plugins_table', array( 'table' => 'products' ) ), $wpdb->posts ) );
+
+		update_option( 'wpmozo_wishlist_orphans_cleaned', 'yes' );
+	}
+
+	/**
 	 * Strip already-stored defaults from installs saved by an older version.
 	 *
 	 * Before the settings screen learned to skip defaults it saved every field,
@@ -221,6 +287,73 @@ class WPMOZO_Wishlist_Admin {
 		}
 
 		update_option( 'wpmozo_wishlist_defaults_cleaned', 'yes' );
+	}
+
+	/**
+	 * Take out the backslashes 2.0.0 saved in front of apostrophes and quotes.
+	 *
+	 * 2.0.0's autosave didn't unslash what it was posted, so Don't was stored as
+	 * Don\'t, and each later save there slashed what the field showed once more.
+	 * A level comes off while some quote still has an odd run of backslashes in
+	 * front of it. A value with no quote shows no sign of it and is left alone.
+	 * 2.0.0 also couldn't recognise a slashed default, so a value that turns out
+	 * to be its default is dropped. Runs once.
+	 *
+	 * @since    2.1.0
+	 * @access   private
+	 */
+	private function maybe_unslash_options() {
+		if ( 'yes' === get_option( 'wpmozo_wishlist_slashes_cleaned' ) ) {
+			return;
+		}
+
+		$stored = get_option( $this->plugin_option, array() );
+		if ( is_array( $stored ) && ! empty( $stored ) ) {
+			$defaults = $this->settings->saveable_defaults();
+			$changed  = false;
+
+			foreach ( $stored as $name => $value ) {
+				if ( ! is_string( $value ) ) {
+					continue;
+				}
+
+				$clean = $value;
+				while ( preg_match( '/(?<!\\\\)(?:\\\\\\\\)*\\\\[\'"]/', $clean ) ) {
+					$clean = stripslashes( $clean );
+				}
+				if ( $clean === $value ) {
+					continue;
+				}
+
+				$changed = true;
+				if ( array_key_exists( $name, $defaults ) && self::posted_default( $defaults[ $name ] ) === $clean ) {
+					unset( $stored[ $name ] );
+				} else {
+					$stored[ $name ] = $clean;
+				}
+			}
+
+			if ( $changed ) {
+				update_option( $this->plugin_option, $stored );
+			}
+		}
+
+		update_option( 'wpmozo_wishlist_slashes_cleaned', 'yes' );
+	}
+
+	/**
+	 * A field's default as the settings form posts it back.
+	 *
+	 * Text defaults come from esc_html__(), so an apostrophe or ampersand in a
+	 * translation is an entity here but plain text in the field, and the two
+	 * never matched.
+	 *
+	 * @since    2.1.0
+	 * @param    string    $field_default    The field's declared default.
+	 * @return   string
+	 */
+	private static function posted_default( $field_default ) {
+		return sanitize_text_field( wp_specialchars_decode( $field_default, ENT_QUOTES ) );
 	}
 
 	/**
@@ -404,10 +537,13 @@ class WPMOZO_Wishlist_Admin {
 		<div class="wrap">
 			<?php if ( $heading ) { ?>
 				<h1 class="wp-heading-inline"><?php echo esc_html( $heading['title'] ); ?></h1>
+				<?php foreach ( ! empty( $heading['actions'] ) ? $heading['actions'] : array() as $action ) { ?>
+					<a href="<?php echo esc_url( $action['url'] ); ?>" class="page-title-action wpmozo-title-action-primary"><?php echo esc_html( $action['label'] ); ?></a>
+				<?php } ?>
 				<a href="<?php echo esc_url( $heading['back_url'] ); ?>" class="page-title-action"><?php echo esc_html( $heading['back_label'] ); ?></a>
 				<hr class="wp-header-end">
 				<?php if ( ! empty( $heading['summary'] ) ) { ?>
-					<p><?php echo esc_html( $heading['summary'] ); ?></p>
+					<p><?php echo wp_kses_post( $heading['summary'] ); ?></p>
 				<?php } ?>
 			<?php } else { ?>
 				<h1 class="wp-heading-inline"><?php esc_html_e( 'Wishlist Insights', 'wpmozo-wishlist-lite-for-woocommerce' ); ?></h1>
@@ -570,7 +706,7 @@ class WPMOZO_Wishlist_Admin {
 			// Store real customisations only. An empty value, or one still equal to
 			// the field default, is left unstored so the default (and its
 			// translation) is supplied at read time instead of being frozen here.
-			if ( '' === $value || sanitize_text_field( $field['default'] ) === $value ) {
+			if ( '' === $value || self::posted_default( $field['default'] ) === $value ) {
 				unset( $stored[ $name ] );
 			} else {
 				$stored[ $name ] = $value;

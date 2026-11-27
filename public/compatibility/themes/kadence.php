@@ -13,8 +13,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class WPMOZO_Wishlist_Kadence_Compatibility extends WPMOZO_Wishlist_Compatibility {
 
-	protected $inline_style_suffix = '-kadence-inline-styles';
-
 
 	/**
 	 * Runs compatibility code

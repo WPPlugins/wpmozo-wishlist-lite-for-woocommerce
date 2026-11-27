@@ -41,6 +41,7 @@ class WPMOZO_Wishlist_Shortcodes {
 	protected $products_cache = array();
 
 	public function wishlists( $atts ) {
+		$atts = $this->share_column_atts( $atts );
 		$atts = shortcode_atts(
 			array(
 				'all'						=> 'yes',
@@ -57,6 +58,8 @@ class WPMOZO_Wishlist_Shortcodes {
 		if ( defined('REST_REQUEST') && REST_REQUEST ) {
         	return '';
     	}
+
+		wpmozo_wishlist()->get_public_instance()->enqueue_frontend_assets();
 
 		ob_start();
 
@@ -93,6 +96,33 @@ class WPMOZO_Wishlist_Shortcodes {
 		$wishlists_html = ob_get_clean();
 
 		return $wishlists_html;
+	}
+
+	/**
+	 * Accept both spellings of the desktop column attributes.
+	 *
+	 * The core names them columns_desktop / columns_gutter_desktop, Pro's shortcode has
+	 * always called them columns / columns_gutter. Each copies across to the other, so
+	 * a [wpmozo_wishlists] written for either keeps its columns when Pro is switched on
+	 * or off. The core's spelling wins when both are given.
+	 *
+	 * @since    2.1.0
+	 * @access   protected
+	 * @param    array|string    $atts    Raw shortcode attributes ('' when there are none).
+	 * @return   array
+	 */
+	protected function share_column_atts( $atts ) {
+		$atts = (array) $atts;
+
+		foreach ( array( 'columns_desktop' => 'columns', 'columns_gutter_desktop' => 'columns_gutter' ) as $core => $pro ) {
+			if ( isset( $atts[ $core ] ) ) {
+				$atts[ $pro ] = $atts[ $core ];
+			} elseif ( isset( $atts[ $pro ] ) ) {
+				$atts[ $core ] = $atts[ $pro ];
+			}
+		}
+
+		return $atts;
 	}
 
 	/**
