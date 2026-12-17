@@ -131,7 +131,7 @@ class WPMOZO_Wishlist_Public {
 	 * classic theme prints a stylesheet enqueued mid-page in the footer, and a shop
 	 * page can load its buttons over AJAX with none in the first render.
 	 *
-	 * @since     2.1.1
+	 * @since     2.1.0
 	 * @access    protected
 	 * @return    bool
 	 */
@@ -155,7 +155,7 @@ class WPMOZO_Wishlist_Public {
 		/**
 		 * Filters whether the frontend stylesheet and script load up front on this page.
 		 *
-		 * @since 2.1.1
+		 * @since 2.1.0
 		 *
 		 * @param bool $needed
 		 */
@@ -170,7 +170,7 @@ class WPMOZO_Wishlist_Public {
 	 * classic theme hoists a late stylesheet there too. Enqueuing before
 	 * enqueue_styles() has registered the handle is fine: WordPress holds it until then.
 	 *
-	 * @since    2.1.1
+	 * @since    2.1.0
 	 */
 	public function enqueue_frontend_assets() {
 		wp_enqueue_style( $this->plugin_name . '-public' );
@@ -824,7 +824,7 @@ class WPMOZO_Wishlist_Public {
 	 * then. The hooks stay off for the rest of the request, as WooCommerce's own loop
 	 * callbacks do there.
 	 *
-	 * @since     2.1.1
+	 * @since     2.1.0
 	 * @access    protected
 	 * @param     array    $block    The parsed block being rendered.
 	 */

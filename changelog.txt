@@ -1,5 +1,9 @@
 == Changelog ==
 
+2026-11-29 - Version 2.1.1
+* ADDED: A choice when deactivating the plugin from the Plugins screen: keep its data, which is the default, or delete it when the plugin is deleted. Deleting removes every wishlist customers and guests have saved, with the products in them, and the settings under WooCommerce > Settings > Wishlist. Products, orders and customer accounts aren't touched.
+* IMPROVEMENT: New guest wishlists get a fully random ID. Guests who already have a wishlist keep it.
+
 2026-11-20 - Version 2.1.0
 * ADDED: Move to Wishlist button on the Cart block, beside the remove icon or under the product name, following the same position and type settings as the classic cart.
 * ADDED: Wishlists in WordPress's personal data tools: Tools > Export Personal Data includes a user's wishlists and saved products, and Tools > Erase Personal Data deletes them and reports how many it deleted.

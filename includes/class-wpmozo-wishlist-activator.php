@@ -23,6 +23,9 @@ class WPMOZO_Wishlist_Activator {
      */
 	public static function activate() {
         add_option( 'wpmozo_wishlist_activated', 'yes' );
+
+        include_once plugin_dir_path( dirname( __FILE__ ) ) . 'admin/class-wpmozo-wishlist-deactivate.php';
+        WPMOZO_Wishlist_Deactivate::forget_choice();
 	}
 
 }

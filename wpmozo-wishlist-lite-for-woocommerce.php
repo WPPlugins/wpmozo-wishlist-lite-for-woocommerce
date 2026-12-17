@@ -3,17 +3,17 @@
  * Plugin Name:             WPMozo Wishlist Lite for WooCommerce
  * Plugin URI:              https://wpmozo.com/product/wpmozo-wishlist-for-woocommerce
  * Description:             A WooCommerce wishlist plugin that allows customers to save their favorite products for future purchases, enhancing user experience.
- * Version:                 2.1.0
+ * Version:                 2.1.1
  * Author:                  Elicus
  * Author URI:              https://elicus.com
- * License:                 GPL-2.0+
- * License URI:             http://www.gnu.org/licenses/gpl-2.0.txt
+ * License:                 GPLv2 or later
+ * License URI:             https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:             wpmozo-wishlist-lite-for-woocommerce
  * Domain Path:             /languages
  * Requires Plugins:        woocommerce
  *
+ * Requires PHP:            7.4
  * Requires at least:       6.4
- * Tested up to:            7.1
  * WC requires at least:    7.7.0
  * WC tested up to:         11.3
  */
@@ -27,7 +27,7 @@ define('WPMOZO_WISHLIST_SLUG', 'wpmozo-wishlist-lite-for-woocommerce');
 define('WPMOZO_WISHLIST_BASENAME', plugin_basename(__FILE__));
 define('WPMOZO_WISHLIST_URL', plugin_dir_url( __FILE__ ));
 define('WPMOZO_WISHLIST_PATH', plugin_dir_path( __FILE__ ));
-define('WPMOZO_WISHLIST_VERSION', '2.1.0');
+define('WPMOZO_WISHLIST_VERSION', '2.1.1');
 define('WPMOZO_WISHLIST_DB_OPTION', 'wpmozo_wishlist_db_version');
 define('WPMOZO_WISHLIST_DB_VERSION', '1.0.0');
 define('WPMOZO_WISHLIST_OPTION', 'wpmozo_wishlist');
@@ -46,13 +46,17 @@ function wpmozo_activate_wishlist() {
 register_activation_hook(__FILE__, 'wpmozo_activate_wishlist');
 
 /**
- * Clear the scheduled guest-cleanup event on deactivation.
+ * Clear the scheduled guest-cleanup event on deactivation, and save the
+ * keep-or-delete answer from the deactivation dialog.
  *
  * @return void
  * @since  2.0.0
  */
 function wpmozo_deactivate_wishlist() {
     wp_clear_scheduled_hook( 'wpmozo_wishlist_cleanup_guest_wishlists' );
+
+    include_once plugin_dir_path( __FILE__ ) . 'admin/class-wpmozo-wishlist-deactivate.php';
+    WPMOZO_Wishlist_Deactivate::save_choice();
 }
 register_deactivation_hook(__FILE__, 'wpmozo_deactivate_wishlist');
 

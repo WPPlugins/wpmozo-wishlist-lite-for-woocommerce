@@ -297,6 +297,11 @@ class WPMOZO_Wishlist {
 		 */
 		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'public/compatibility/class-wpmozo-wishlist-compatibility.php';
 
+		/**
+		 * The class responsible for the keep-or-delete question on deactivation.
+		 */
+		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'admin/class-wpmozo-wishlist-deactivate.php';
+
 		$this->loader = new WPMOZO_Wishlist_Loader();
 
 	}
@@ -330,6 +335,7 @@ class WPMOZO_Wishlist {
 		$this->loader->add_filter( 'set_screen_option_wpmozo_wishlist_insights_per_page', self::$_admin_instance, 'save_insights_per_page', 10, 3 );
 		$this->loader->add_filter( 'wpmu_drop_tables', self::$_admin_instance, 'drop_site_tables', 10, 2 );
 		$this->loader->add_action( 'deleted_post', self::$_admin_instance, 'delete_product_rows', 10, 2 );
+		$this->loader->add_action( 'admin_enqueue_scripts', 'WPMOZO_Wishlist_Deactivate', 'enqueue' );
 
 		$privacy = new WPMOZO_Wishlist_Privacy();
 		$this->loader->add_filter( 'wp_privacy_personal_data_exporters', $privacy, 'register_exporter' );
@@ -1052,12 +1058,9 @@ class WPMOZO_Wishlist {
 			$user_id = sanitize_text_field( wp_unslash( $_COOKIE[ $cookie_name ] ) );
 			return $user_id;
 		} else {
-			$salt_1		= bin2hex( random_bytes(4) );
-			$salt_2		= bin2hex( random_bytes(4) );
-			$string 	= str_shuffle( 'user@' );
-			$time 		= substr( '-1', '5', time() );
-			$user_id    = base64_encode( $salt_1 . $string . $time . $salt_2 );
-			$user_id 	= sanitize_text_field( str_shuffle( str_replace( '=', '', $user_id ) ) );
+			// The ID is only ever stored and compared, so it just has to be random. Cookies
+			// already issued in the old base64 format keep working through the branch above.
+			$user_id = bin2hex( random_bytes( 16 ) );
 			// Pro declares cookie_duration; without Pro it isn't a field, so the fallback applies.
 			$cookie_days = absint( $this->get_single_option( 'cookie_duration', 30 ) );
 			$cookie_days = $cookie_days > 0 ? $cookie_days : 30; // guard against a blank/0 setting

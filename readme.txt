@@ -2,9 +2,9 @@
 Contributors: elicus
 Tags: woocommerce wishlist, wishlist, woocommerce, save for later, product wishlist
 Requires at least: 6.4
-Tested up to: 7.1
-Stable tag: 2.1.0
-Requires PHP: 7.0
+Tested up to: 7.2
+Stable tag: 2.1.1
+Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Requires Plugins: woocommerce
@@ -56,7 +56,7 @@ Open **WooCommerce > Wishlist Insights > Popular Products** to see how many wish
 
 Ask a question or suggest a feature in the [support forum](https://wordpress.org/support/plugin/wpmozo-wishlist-lite-for-woocommerce/). If you have used the plugin on your store, you can [leave a review](https://wordpress.org/support/plugin/wpmozo-wishlist-lite-for-woocommerce/reviews/#new-post).
 
-Follow WPMozo on [Facebook](https://www.facebook.com/hellowpmozo/) and [YouTube](https://www.youtube.com/channel/UCOVS7z4-XeyiUcVDhYkIMNw), or Elicus on [X](https://x.com/helloelicus).
+Follow WPMozo on [Facebook](https://www.facebook.com/hellowpmozo/), [X](https://x.com/hellowpmozo), [LinkedIn](https://www.linkedin.com/showcase/wpmozo) and [YouTube](https://www.youtube.com/@wpmozo).
 
 == Related Plugins ==
 
@@ -117,7 +117,7 @@ For setup questions and feature requests, use the [WordPress.org support forum](
 
 * WordPress 6.4 or higher
 * WooCommerce 7.7.0 or higher
-* PHP 7.0 or higher
+* PHP 7.4 or higher
 * MySQL 5.6 or higher, or MariaDB 10.1 or higher
 
 = Install and set up =
@@ -131,6 +131,10 @@ For setup questions and feature requests, use the [WordPress.org support forum](
 = Updating =
 
 Back up your site before updating.
+
+== External services ==
+
+This plugin does not connect to any external service. It sends no data off your site, and all of its scripts and styles load from the plugin folder.
 
 == Upgrade Notice ==
 
@@ -146,6 +150,10 @@ Settings now use WooCommerce's own fields under WooCommerce > Settings > Wishlis
 * [twbsPagination](https://github.com/josecebe/twbs-pagination) — [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 
 == Changelog ==
+
+2026-11-29 - Version 2.1.1
+* ADDED: A choice when deactivating the plugin from the Plugins screen: keep its data, which is the default, or delete it when the plugin is deleted. Deleting removes every wishlist customers and guests have saved, with the products in them, and the settings under WooCommerce > Settings > Wishlist. Products, orders and customer accounts aren't touched.
+* IMPROVEMENT: New guest wishlists get a fully random ID. Guests who already have a wishlist keep it.
 
 2026-11-20 - Version 2.1.0
 * ADDED: Move to Wishlist button on the Cart block, beside the remove icon or under the product name, following the same position and type settings as the classic cart.
